@@ -230,7 +230,10 @@ function AchievementCard({ item, onOpen, isAward }) {
   const verifyUrl = sanitizeExternalUrl(item.link);
 
   return (
-    <article className="card-base card-hover flex flex-col gap-4 sm:flex-row sm:items-start">
+    <article
+      className="bento-glow flex flex-col gap-4 border-t py-6 sm:flex-row sm:items-start"
+      style={{ borderColor: "var(--color-border)" }}
+    >
       <AchievementThumbnail item={item} onOpen={onOpen} isAward={isAward} />
 
       <div className="min-w-0 flex-1">
@@ -340,17 +343,15 @@ export default function Honors({
   const certificationsList = enabledItems.filter((item) => item.type !== "award");
 
   return (
-    <div className="container py-16 md:py-24">
-      <div className="max-w-2xl">
-        <p
-          className="text-xs font-semibold uppercase tracking-widest"
-          style={{ color: "var(--color-accent)" }}
-        >
-          Recognition &amp; Credentials
-        </p>
+    <div className="container py-20 md:py-28 lg:pr-44 xl:pr-52">
+      <div
+        className="mb-12 border-b pb-8"
+        style={{ borderColor: "var(--color-border)" }}
+      >
+        <p className="editorial-index mb-3">06 / Cloud &amp; Deployment · Credentials</p>
         <h2
           id={headingId}
-          className="text-h2 mt-2"
+          className="editorial-h2"
           style={{ color: "var(--color-text-primary)" }}
         >
           Honors &amp; Awards

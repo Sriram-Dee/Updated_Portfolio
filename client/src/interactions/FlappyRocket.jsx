@@ -9,6 +9,7 @@ import {
   startFlappyRun,
   stepFlappyEngine,
 } from "./flappyEngine";
+import { playCrash, playScore, playThrust } from "./soundEngine";
 
 function getReducedMotion() {
   if (typeof window === "undefined" || !window.matchMedia) return false;
@@ -106,6 +107,7 @@ export function FlappyRocket({ className = "" }) {
         setScore(result.score);
         setBestScore(result.bestScore);
         setAnnouncement(`Score ${result.score}.`);
+        playScore();
       }
 
       if (result.gameOver) {
@@ -116,6 +118,7 @@ export function FlappyRocket({ className = "" }) {
         setAnnouncement(
           `Game over. Final score ${result.score}. Best score ${result.bestScore}.`
         );
+        playCrash();
         return;
       }
 
@@ -154,6 +157,7 @@ export function FlappyRocket({ className = "" }) {
   const handleThrust = useCallback(() => {
     if (stateRef.current.status === "playing") {
       applyRocketThrust(stateRef.current);
+      playThrust();
     }
   }, []);
 

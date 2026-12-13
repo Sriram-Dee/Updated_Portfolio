@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { CodeXml, Menu, Moon, Sun, X } from "lucide-react";
+import { CodeXml, Menu, Moon, Sun, Volume2, VolumeX, X } from "lucide-react";
 import { cn } from "@/utils/helpers";
 import { useTheme } from "@/theme/ThemeProvider";
 import { usePortfolio } from "@/app/PortfolioContext";
+import {
+  isSoundEnabled,
+  playTick,
+  playWhoosh,
+  subscribeSound,
+  toggleSound,
+} from "@/interactions/soundEngine";
 
 const DEFAULT_NAV_SECTIONS = [
   { id: "hero", label: "Home" },
@@ -61,8 +68,12 @@ const Navbar = ({ sections, activeSection }) => {
   const navigate = useNavigate();
 
   const [scrolled, setScrolled] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const mobileToggleRef = useRef(null);
+
+  useEffect(() => subscribeSound(setSoundOn), []);
 
   const mode = theme?.mode ?? "dark";
   const toggleMode = theme?.toggleMode;
@@ -88,9 +99,26 @@ const Navbar = ({ sections, activeSection }) => {
   }, [sections, settings]);
 
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 30);
+    if (typeof window === "undefined") return undefined;
+    let rafId = 0;
+    const syncScroll = () => {
+      rafId = 0;
+      const y = window.scrollY;
+      setScrolled(y > 30);
+      const maxScroll =
+        document.documentElement.scrollHeight - window.innerHeight;
+      setScrollProgress(
+        maxScroll > 0 ? Math.min(1, Math.max(0, y / maxScroll)) : 0
+      );
+    };
+    const handleScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(syncScroll);
+    };
     window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", handleScroll);
+    };
   }, []);
 
   useEffect(() => {
@@ -112,6 +140,7 @@ const Navbar = ({ sections, activeSection }) => {
   const handleNavigateToSection = useCallback(
     (sectionId) => {
       setMobileMenuOpen(false);
+      playTick(980);
       if (location.pathname === "/") {
         scrollToTargetId(sectionId);
         navigate(`/#${sectionId}`, { replace: true });
@@ -150,11 +179,12 @@ const Navbar = ({ sections, activeSection }) => {
         >
           <a
             href="/#hero"
+            aria-label={`${brandName} — Back to top`}
             onClick={(event) => {
               event.preventDefault();
               handleNavigateToSection("hero");
             }}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-2.5 rounded-full px-2 font-semibold transition-colors"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-2.5 rounded-full px-2 font-semibold transition-opacity hover:opacity-90"
             style={{ color: "var(--color-text-primary)" }}
           >
             <span
@@ -204,7 +234,42 @@ const Navbar = ({ sections, activeSection }) => {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => toggleMode?.()}
+              onClick={() => toggleSound()}
+              onMouseEnter={() => playTick(1180)}
+              aria-label={soundOn ? "Mute interface sound effects" : "Enable interface sound effects"}
+              aria-pressed={soundOn}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full border px-2.5 transition-colors"
+              style={{
+                backgroundColor: "var(--color-secondary)",
+                borderColor: soundOn
+                  ? "color-mix(in srgb, var(--color-accent) 45%, var(--color-border))"
+                  : "var(--color-border)",
+                color: soundOn ? "var(--color-accent)" : "var(--color-text-muted)",
+              }}
+            >
+              {soundOn ? (
+                <>
+                  <Volume2 size={16} aria-hidden="true" />
+                  <span
+                    aria-hidden="true"
+                    className="hidden sm:inline-flex h-3 items-end gap-0.5"
+                  >
+                    <span className="sfx-bar w-0.5 h-3 rounded-full bg-current" />
+                    <span className="sfx-bar w-0.5 h-2 rounded-full bg-current" />
+                    <span className="sfx-bar w-0.5 h-3 rounded-full bg-current" />
+                  </span>
+                </>
+              ) : (
+                <VolumeX size={16} aria-hidden="true" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                playWhoosh(mode === "dark" ? "open" : "close");
+                toggleMode?.();
+              }}
               aria-label={
                 mode === "dark" ? "Switch to light mode" : "Switch to dark mode"
               }
@@ -244,6 +309,21 @@ const Navbar = ({ sections, activeSection }) => {
               )}
             </button>
           </div>
+        </div>
+        <div
+          aria-hidden="true"
+          className="mx-auto mt-1 h-[2px] max-w-5xl overflow-hidden rounded-full opacity-75"
+          style={{
+            backgroundColor: "color-mix(in srgb, var(--color-border) 40%, transparent)",
+          }}
+        >
+          <div
+            className="h-full origin-left transition-transform duration-150 ease-out"
+            style={{
+              backgroundColor: "var(--color-accent)",
+              transform: `scaleX(${scrollProgress})`,
+            }}
+          />
         </div>
       </div>
 

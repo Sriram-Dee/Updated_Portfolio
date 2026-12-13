@@ -5,7 +5,6 @@
 
 @import "@fontsource/archivo-black/latin-400.css";
 @import "@fontsource/instrument-sans/latin-400.css";
-@import "@fontsource/instrument-sans/latin-500.css";
 @import "@fontsource/instrument-sans/latin-600.css";
 @import "@fontsource/instrument-sans/latin-700.css";
 
@@ -405,4 +404,189 @@
   z-index: 50;
   opacity: 0.03;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+}
+
+/* Editorial Studio Typography & Architectural Surfaces */
+.editorial-display {
+  font-family: var(--font-display);
+  font-size: clamp(2.85rem, 7.2vw, 6.25rem);
+  line-height: 0.94;
+  letter-spacing: -0.03em;
+  font-weight: 400;
+}
+
+.editorial-h2 {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4.4vw, 3.5rem);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  font-weight: 400;
+}
+
+.editorial-index {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-accent);
+}
+
+.studio-grid-bg {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--color-border) 38%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--color-border) 38%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.below-fold-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px;
+}
+
+.studio-card {
+  position: relative;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 10%, transparent),
+    var(--shadow-sm);
+  transition:
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms ease,
+    box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.studio-card:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--color-accent) 65%, var(--color-border));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 16%, transparent),
+    var(--shadow-lg);
+}
+
+.bento-glow {
+  position: relative;
+  overflow: hidden;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .bento-glow::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+      420px circle at var(--mx, 50%) var(--my, 50%),
+      color-mix(in srgb, var(--color-accent) 16%, transparent),
+      transparent 68%
+    );
+    transition: opacity 280ms ease;
+  }
+
+  .bento-glow:hover::before {
+    opacity: 1;
+  }
+}
+
+.cockpit-shell {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--color-surface) 92%, var(--color-accent) 8%),
+    color-mix(in srgb, var(--color-secondary) 96%, transparent)
+  );
+  border: 1px solid color-mix(in srgb, var(--color-accent) 28%, var(--color-border));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 14%, transparent),
+    0 24px 60px -18px color-mix(in srgb, var(--color-accent) 20%, rgba(2, 6, 23, 0.35));
+}
+
+.studio-spotlight {
+  background:
+    radial-gradient(
+      ellipse 65% 50% at 68% 42%,
+      color-mix(in srgb, var(--color-accent) 18%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 45% 45% at 18% 72%,
+      color-mix(in srgb, var(--color-accent-secondary) 12%, transparent),
+      transparent 70%
+    );
+}
+
+.editorial-outline {
+  color: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  user-select: none;
+}
+
+/* Kinetic dual-track marquee (enabled smoothly on desktop pointer viewports) */
+@keyframes marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+}
+
+@media (min-width: 768px) {
+  .marquee-track {
+    animation: marquee-scroll 34s linear infinite;
+  }
+}
+
+.marquee-host:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+.sfx-bar {
+  transform-origin: bottom;
+}
+
+/* Magnetic targeting cursor states */
+.magnetic-cursor-ring {
+  width: 32px;
+  height: 32px;
+  background-color: transparent;
+}
+
+.magnetic-cursor-ring[data-active="true"] {
+  width: 84px;
+  height: 84px;
+  background-color: color-mix(in srgb, var(--color-accent) 92%, transparent);
+  border-color: var(--color-accent);
+  box-shadow: 0 10px 28px -8px color-mix(in srgb, var(--color-accent) 55%, transparent);
+}
+
+.descent-slipstream {
+  transform-origin: 50% 48%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .below-fold-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px;
+}
+
+.studio-card {
+    transition: border-color 150ms ease;
+  }
+  .studio-card:hover {
+    transform: none;
+  }
+  .marquee-track {
+    animation: none;
+  }
+  .bento-glow::before {
+    display: none;
+  }
 }

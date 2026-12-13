@@ -6,8 +6,8 @@ import {
   Calendar,
   ExternalLink,
   Github,
-  Layers,
 } from "lucide-react";
+import { playTick, playWhoosh } from "@/interactions/soundEngine";
 import { buildCloudinarySrcSet, optimizeImage } from "./shared/optimizeImage";
 import { sanitizeExternalUrl } from "./shared/urlUtils";
 
@@ -152,12 +152,17 @@ export default function Projects({
     if (typeof state.returnFocusId === "string" && state.returnFocusId) {
       const target = document.getElementById(state.returnFocusId);
       if (target && typeof target.focus === "function") {
-        target.focus();
+        try {
+          target.focus({ preventScroll: true });
+        } catch {
+          target.focus();
+        }
       }
     }
   }, [location.state]);
 
   const handleOpenProject = (projectId) => {
+    playWhoosh("open");
     const scrollY = typeof window !== "undefined" ? window.scrollY : 0;
     const returnFocusId = `project-card-${projectId}`;
     const from = location.pathname || "/";
@@ -172,28 +177,31 @@ export default function Projects({
     });
   };
 
+  const handleCardPointerMove = (event) => {
+    if (typeof window === "undefined") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia?.("(pointer: coarse)").matches) return;
+    const card = event.currentTarget;
+    const rect = card.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = (event.clientX - rect.left) / rect.width - 0.5;
+    const ny = (event.clientY - rect.top) / rect.height - 0.5;
+    card.style.transform = `perspective(1100px) rotateY(${(nx * 5).toFixed(2)}deg) rotateX(${(-ny * 4.5).toFixed(2)}deg) translateY(-4px)`;
+  };
+
+  const resetCardTilt = (event) => {
+    event.currentTarget.style.transform = "";
+  };
+
   return (
-    <div className="container py-16 md:py-24">
-      <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+    <div className="container py-20 md:py-28 lg:pr-44 xl:pr-52">
+      <div
+        className="mb-12 flex flex-wrap items-end justify-between gap-4 border-b pb-8"
+        style={{ borderColor: "var(--color-border)" }}
+      >
         <div>
-          <p
-            className="mb-3 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wider"
-            style={{
-              backgroundColor:
-                "color-mix(in srgb, var(--color-accent) 10%, var(--color-surface))",
-              borderColor:
-                "color-mix(in srgb, var(--color-accent) 30%, var(--color-border))",
-              color: "var(--color-text-secondary)",
-            }}
-          >
-            <span
-              className="h-1.5 w-1.5 rounded-full"
-              style={{ backgroundColor: "var(--color-accent)" }}
-              aria-hidden="true"
-            />
-            API Layer
-          </p>
-          <h2 id={headingId} className="text-h2 text-primary">
+          <p className="editorial-index mb-3">03 / API Layer · Selected Work</p>
+          <h2 id={headingId} className="editorial-h2 text-primary">
             Featured Projects
           </h2>
         </div>
@@ -201,7 +209,7 @@ export default function Projects({
         {enabledCount > 0 && (
           <Link
             to="/projects"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-semibold transition-transform duration-200 hover:-translate-y-0.5"
             style={{
               backgroundColor: "var(--color-surface)",
               borderColor: "var(--color-border)",
@@ -215,18 +223,16 @@ export default function Projects({
       </div>
 
       {featuredEntries.length === 0 ? (
-        <div
-          className="rounded-2xl border p-6 text-body"
-          style={{
-            backgroundColor: "var(--color-surface)",
-            borderColor: "var(--color-border)",
-          }}
-        >
+        <div className="studio-card rounded-2xl p-6 text-body">
           No projects available yet.
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {featuredEntries.map(({ project, originalIndex }) => {
+        <div
+          className="grid grid-cols-1 gap-x-8 gap-y-12 border-t pt-10 lg:grid-cols-12"
+          style={{ borderColor: "var(--color-border)" }}
+        >
+          {featuredEntries.map(({ project, originalIndex }, cardIndex) => {
+            const isHeroPostcard = cardIndex === 0 && featuredEntries.length > 1;
             const projectId = getProjectId(project, originalIndex);
             const projectName =
               (typeof project.name === "string" && project.name.trim()) ||
@@ -248,21 +254,29 @@ export default function Projects({
             return (
               <article
                 key={projectId}
-                className="flex flex-col overflow-hidden rounded-2xl border transition-transform duration-200 hover:-translate-y-1"
-                style={{
-                  backgroundColor: "var(--color-surface)",
-                  borderColor: "var(--color-border)",
-                  boxShadow: "var(--shadow-md)",
-                }}
+                onPointerMove={handleCardPointerMove}
+                onPointerLeave={resetCardTilt}
+                className={`bento-glow flex flex-col border-b pb-8 will-change-transform ${
+                  isHeroPostcard ? "lg:col-span-12" : "lg:col-span-6"
+                }`}
+                style={{ borderColor: "var(--color-border)" }}
               >
                 <button
                   type="button"
                   id={`project-card-${projectId}`}
+                  data-cursor="VIEW CASE"
+                  onMouseEnter={() => playTick(1040)}
                   onClick={() => handleOpenProject(projectId)}
-                  className="group flex flex-1 flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className={`group flex flex-1 gap-6 text-left focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                    isHeroPostcard ? "flex-col lg:grid lg:grid-cols-12 lg:items-center lg:gap-10" : "flex-col"
+                  }`}
                 >
                   <div
-                    className="relative aspect-[16/10] w-full overflow-hidden border-b"
+                    className={`relative overflow-hidden rounded-2xl border shadow-lg ${
+                      isHeroPostcard
+                        ? "aspect-[16/10] lg:col-span-7 lg:aspect-[16/10] lg:min-h-[300px]"
+                        : "aspect-[16/10] w-full"
+                    }`}
                     style={{
                       backgroundColor: "var(--color-surface-elevated)",
                       borderColor: "var(--color-border)",
@@ -272,51 +286,201 @@ export default function Projects({
                       <img
                         src={primaryImage}
                         srcSet={srcSet || undefined}
-                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 400px"
+                        sizes={
+                          isHeroPostcard
+                            ? "(max-width: 1024px) 100vw, 700px"
+                            : "(max-width: 768px) 100vw, 520px"
+                        }
                         width={800}
                         height={500}
                         loading="lazy"
                         alt={`${projectName} preview`}
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                     ) : (
-                      <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4">
-                        <Layers
-                          className="h-10 w-10"
+                      <div className="studio-grid-bg relative flex h-full w-full flex-col justify-between p-6">
+                        <div className="flex items-center justify-end gap-2 font-mono text-[10px] uppercase tracking-widest">
+                          <span style={{ color: "var(--color-accent)" }}>
+                            SYSTEM BLUEPRINT
+                          </span>
+                        </div>
+                        <svg
+                          viewBox="0 0 360 140"
+                          aria-hidden="true"
+                          className="my-auto h-28 w-full opacity-90"
+                        >
+                          <line
+                            x1="48"
+                            y1="70"
+                            x2="180"
+                            y2="34"
+                            stroke="var(--color-accent)"
+                            strokeWidth="1.5"
+                            strokeDasharray="4 4"
+                          />
+                          <line
+                            x1="48"
+                            y1="70"
+                            x2="180"
+                            y2="106"
+                            stroke="var(--color-border)"
+                            strokeWidth="1.5"
+                          />
+                          <line
+                            x1="180"
+                            y1="34"
+                            x2="312"
+                            y2="70"
+                            stroke="var(--color-accent)"
+                            strokeWidth="1.5"
+                          />
+                          <line
+                            x1="180"
+                            y1="106"
+                            x2="312"
+                            y2="70"
+                            stroke="var(--color-border)"
+                            strokeWidth="1.5"
+                            strokeDasharray="4 4"
+                          />
+                          <rect
+                            x="14"
+                            y="48"
+                            width="68"
+                            height="44"
+                            rx="10"
+                            fill="var(--color-surface)"
+                            stroke="var(--color-accent)"
+                            strokeWidth="1.5"
+                          />
+                          <rect
+                            x="142"
+                            y="14"
+                            width="76"
+                            height="40"
+                            rx="10"
+                            fill="var(--color-surface)"
+                            stroke="var(--color-border)"
+                            strokeWidth="1.5"
+                          />
+                          <rect
+                            x="142"
+                            y="86"
+                            width="76"
+                            height="40"
+                            rx="10"
+                            fill="var(--color-surface)"
+                            stroke="var(--color-border)"
+                            strokeWidth="1.5"
+                          />
+                          <rect
+                            x="278"
+                            y="48"
+                            width="68"
+                            height="44"
+                            rx="10"
+                            fill="var(--color-surface)"
+                            stroke="var(--color-accent)"
+                            strokeWidth="1.5"
+                          />
+                          <text
+                            x="48"
+                            y="74"
+                            textAnchor="middle"
+                            fontSize="10"
+                            fontFamily="monospace"
+                            fill="var(--color-text-primary)"
+                          >
+                            CLIENT
+                          </text>
+                          <text
+                            x="180"
+                            y="38"
+                            textAnchor="middle"
+                            fontSize="10"
+                            fontFamily="monospace"
+                            fill="var(--color-accent)"
+                          >
+                            ENGINE
+                          </text>
+                          <text
+                            x="180"
+                            y="110"
+                            textAnchor="middle"
+                            fontSize="10"
+                            fontFamily="monospace"
+                            fill="var(--color-text-secondary)"
+                          >
+                            STORE
+                          </text>
+                          <text
+                            x="312"
+                            y="74"
+                            textAnchor="middle"
+                            fontSize="10"
+                            fontFamily="monospace"
+                            fill="var(--color-text-primary)"
+                          >
+                            OUTPUT
+                          </text>
+                        </svg>
+                        <div className="flex items-center justify-between font-mono text-[11px]">
+                          <span style={{ color: "var(--color-text-secondary)" }}>
+                            ARCH // {String(cardIndex + 1).padStart(2, "0")}
+                          </span>
+                          <span style={{ color: "var(--color-accent)" }}>
+                            {techList.length || 1} MODULES
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    <span
+                      className="absolute top-4 left-4 rounded-full border px-3 py-1 text-[11px] font-semibold tracking-wider"
+                      style={{
+                        backgroundColor:
+                          "color-mix(in srgb, var(--color-main) 92%, transparent)",
+                        borderColor: "var(--color-border)",
+                        color: "var(--color-text-primary)",
+                      }}
+                    >
+                      POSTCARD // {String(cardIndex + 1).padStart(2, "0")}
+                    </span>
+                  </div>
+
+                  <div
+                    className={`flex flex-1 flex-col ${
+                      isHeroPostcard ? "lg:col-span-5 lg:justify-between" : ""
+                    }`}
+                  >
+                    <div>
+                      <div className="mb-2 flex items-start justify-between gap-3">
+                        <h3 className="text-h3 text-primary group-hover:underline">
+                          {projectName}
+                        </h3>
+                        <ArrowUpRight
+                          className="mt-1 h-5 w-5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                           style={{ color: "var(--color-accent)" }}
                           aria-hidden="true"
                         />
-                        <span className="text-xs font-medium text-muted">
-                          Preview unavailable
-                        </span>
                       </div>
-                    )}
-                  </div>
 
-                  <div className="flex flex-1 flex-col p-6">
-                    <div className="mb-2 flex items-start justify-between gap-3">
-                      <h3 className="text-h3 text-primary group-hover:underline">
-                        {projectName}
-                      </h3>
-                      <ArrowUpRight
-                        className="mt-1 h-5 w-5 shrink-0"
-                        style={{ color: "var(--color-accent)" }}
-                        aria-hidden="true"
-                      />
+                      {project.period && (
+                        <p className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-muted">
+                          <Calendar
+                            className="h-3.5 w-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>{project.period}</span>
+                        </p>
+                      )}
+
+                      {summaryText && (
+                        <p className="mb-5 line-clamp-3 text-sm leading-relaxed text-secondary sm:text-base">
+                          {summaryText}
+                        </p>
+                      )}
                     </div>
-
-                    {project.period && (
-                      <p className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-muted">
-                        <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span>{project.period}</span>
-                      </p>
-                    )}
-
-                    {summaryText && (
-                      <p className="mb-4 line-clamp-3 text-sm leading-relaxed text-secondary">
-                        {summaryText}
-                      </p>
-                    )}
 
                     {techList.length > 0 && (
                       <ul
@@ -342,7 +506,7 @@ export default function Projects({
                             style={{
                               backgroundColor: "var(--color-surface-elevated)",
                               borderColor: "var(--color-border)",
-                              color: "var(--color-text-muted)",
+                              color: "var(--color-text-secondary)",
                             }}
                           >
                             +{techList.length - 4}
@@ -354,20 +518,18 @@ export default function Projects({
                 </button>
 
                 {(safeDemoUrl || safeGithubUrl) && (
-                  <div
-                    className="flex items-center gap-2 border-t px-4 py-2.5"
-                    style={{
-                      backgroundColor: "var(--color-surface-elevated)",
-                      borderColor: "var(--color-border)",
-                    }}
-                  >
+                  <div className="mt-4 flex flex-wrap items-center gap-2.5">
                     {safeDemoUrl && (
                       <a
                         href={safeDemoUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors"
-                        style={{ color: "var(--color-accent)" }}
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition hover:opacity-90"
+                        style={{
+                          backgroundColor: "var(--color-main)",
+                          borderColor: "var(--color-border)",
+                          color: "var(--color-accent)",
+                        }}
                       >
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Live Demo</span>
@@ -378,8 +540,12 @@ export default function Projects({
                         href={safeGithubUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors"
-                        style={{ color: "var(--color-text-secondary)" }}
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition hover:opacity-90"
+                        style={{
+                          backgroundColor: "var(--color-main)",
+                          borderColor: "var(--color-border)",
+                          color: "var(--color-text-primary)",
+                        }}
                       >
                         <Github className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Source</span>

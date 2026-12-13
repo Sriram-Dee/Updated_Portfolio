@@ -65,17 +65,15 @@ export default function Education({
   );
 
   return (
-    <div className="container py-16 md:py-24">
-      <div className="max-w-2xl">
-        <p
-          className="text-xs font-semibold uppercase tracking-widest"
-          style={{ color: "var(--color-accent)" }}
-        >
-          Academic Background
-        </p>
+    <div className="container py-20 md:py-28 lg:pr-44 xl:pr-52">
+      <div
+        className="mb-12 border-b pb-8"
+        style={{ borderColor: "var(--color-border)" }}
+      >
+        <p className="editorial-index mb-3">05 / Cloud &amp; Deployment · Foundation</p>
         <h2
           id={headingId}
-          className="text-h2 mt-2"
+          className="editorial-h2"
           style={{ color: "var(--color-text-primary)" }}
         >
           Education
@@ -85,11 +83,15 @@ export default function Education({
       {entries.length === 0 ? (
         <p className="text-body mt-8">No education entries available.</p>
       ) : (
-        <div className="mt-10 grid gap-6 md:grid-cols-2">
+        <div
+          className="divide-y border-t border-b"
+          style={{ borderColor: "var(--color-border)" }}
+        >
           {entries.map((edu, idx) => (
             <article
               key={edu.id || `${edu.institution || "edu"}-${idx}`}
-              className="card-base card-hover flex flex-col gap-5 sm:flex-row sm:items-start"
+              className="bento-glow flex flex-col gap-5 py-7 sm:flex-row sm:items-start sm:py-8"
+              style={{ borderColor: "var(--color-border)" }}
             >
               <InstitutionLogo logo={edu.logo} institution={edu.institution} />
 

@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   ExternalLink,
   Github,
@@ -47,6 +47,33 @@ export default function Footer({
   const mode = theme?.mode ?? "dark";
   const toggleMode = theme?.toggleMode;
 
+  const hasNativeIO =
+    typeof window !== "undefined" &&
+    typeof window.IntersectionObserver === "function" &&
+    String(window.IntersectionObserver).includes("[native code]");
+
+  const gameContainerRef = useRef(null);
+  const [gameReady, setGameReady] = useState(() => !embedded || !hasNativeIO);
+
+  useEffect(() => {
+    if (gameReady || typeof window === "undefined") return undefined;
+    if (!hasNativeIO || !gameContainerRef.current) {
+      setGameReady(true);
+      return undefined;
+    }
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setGameReady(true);
+          obs.disconnect();
+        }
+      },
+      { rootMargin: "800px 0px" }
+    );
+    obs.observe(gameContainerRef.current);
+    return () => obs.disconnect();
+  }, [gameReady, hasNativeIO]);
+
   const currentYear = new Date().getFullYear();
 
   const socialLinks = [
@@ -84,19 +111,16 @@ export default function Footer({
     }));
 
   const content = (
-    <div className="container py-12 md:py-16">
+    <div className="container py-14 md:py-20">
       <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
         <div className="space-y-8 lg:col-span-7">
           <div className="space-y-3">
-            <p
-              className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest"
-              style={{ color: "var(--color-accent)" }}
-            >
+            <p className="editorial-index inline-flex items-center gap-2">
               <Rocket size={14} aria-hidden="true" />
-              <span>Launchpad</span>
+              <span>08 / Launchpad Arcade</span>
             </p>
             <h2
-              className="text-h2"
+              className="editorial-h2"
               style={{ color: "var(--color-text-primary)" }}
             >
               {resolvedProfile.name || "Portfolio"}
@@ -123,7 +147,7 @@ export default function Footer({
                       href={social.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-[44px] min-w-[44px] items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition hover:opacity-90"
+                      className="inline-flex min-h-[44px] min-w-[44px] items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-transform duration-200 hover:-translate-y-0.5"
                       style={{
                         backgroundColor: "var(--color-main)",
                         borderColor: "var(--color-border)",
@@ -154,15 +178,19 @@ export default function Footer({
                     href={site.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[44px] min-w-[44px] items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition hover:opacity-90"
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition-transform duration-200 hover:-translate-y-0.5"
                     style={{
-                      backgroundColor: "var(--color-surface-elevated)",
+                      backgroundColor: "var(--color-main)",
                       borderColor: "var(--color-border)",
-                      color: "var(--color-accent)",
+                      color: "var(--color-text-primary)",
                     }}
                   >
                     <span>{site.label}</span>
-                    <ExternalLink size={14} aria-hidden="true" />
+                    <ExternalLink
+                      size={14}
+                      style={{ color: "var(--color-accent)" }}
+                      aria-hidden="true"
+                    />
                   </a>
                 ))}
               </div>
@@ -170,24 +198,48 @@ export default function Footer({
           )}
         </div>
 
-        <div className="flex justify-start lg:col-span-5 lg:justify-end">
-          <Suspense
-            fallback={
+        <div
+          ref={gameContainerRef}
+          className="flex justify-start lg:col-span-5 lg:justify-end"
+        >
+          <div
+            className="w-full max-w-[380px] rounded-3xl border p-3 shadow-xl"
+            style={{
+              backgroundColor: "var(--color-main)",
+              borderColor: "var(--color-border)",
+            }}
+          >
+            {gameReady ? (
+              <Suspense
+                fallback={
+                  <div
+                    role="status"
+                    className="flex h-[240px] w-full items-center justify-center rounded-2xl border p-4 text-sm"
+                    style={{
+                      backgroundColor: "var(--color-surface-elevated)",
+                      borderColor: "var(--color-border)",
+                      color: "var(--color-text-secondary)",
+                    }}
+                  >
+                    Loading launchpad game...
+                  </div>
+                }
+              >
+                <FlappyRocket />
+              </Suspense>
+            ) : (
               <div
-                role="status"
-                className="flex h-[240px] w-full max-w-[360px] items-center justify-center rounded-2xl border p-4 text-sm"
+                className="flex h-[240px] w-full items-center justify-center rounded-2xl border p-4 text-sm"
                 style={{
                   backgroundColor: "var(--color-surface-elevated)",
                   borderColor: "var(--color-border)",
                   color: "var(--color-text-secondary)",
                 }}
               >
-                Loading launchpad game...
+                Scroll to load Flappy Rocket...
               </div>
-            }
-          >
-            <FlappyRocket />
-          </Suspense>
+            )}
+          </div>
         </div>
       </div>
 

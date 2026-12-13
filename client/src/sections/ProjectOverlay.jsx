@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { usePortfolio } from "../app/PortfolioContext";
+import { playWhoosh } from "@/interactions/soundEngine";
 import { buildCloudinarySrcSet, optimizeImage } from "./shared/optimizeImage";
 import { renderSafeLines } from "./shared/safeText";
 import { sanitizeExternalUrl } from "./shared/urlUtils";
@@ -145,6 +146,7 @@ export default function ProjectOverlay() {
   }, [project?.images]);
 
   const handleClose = useCallback(() => {
+    playWhoosh("close");
     const stored = readStoredScrollState();
     const state = location.state || {};
     const originRoute =
@@ -172,19 +174,25 @@ export default function ProjectOverlay() {
       window.scrollTo(0, savedScrollY);
     }
 
+    const focusWithoutScroll = (el) => {
+      if (!el || typeof el.focus !== "function") return;
+      try {
+        el.focus({ preventScroll: true });
+      } catch {
+        el.focus();
+      }
+    };
+
     const previousEl = previousFocusRef.current;
     if (
       previousEl &&
       previousEl !== document.body &&
-      previousEl.isConnected &&
-      typeof previousEl.focus === "function"
+      previousEl.isConnected
     ) {
-      previousEl.focus();
+      focusWithoutScroll(previousEl);
     } else if (returnFocusId && typeof document !== "undefined") {
       const fallbackTarget = document.getElementById(returnFocusId);
-      if (fallbackTarget && typeof fallbackTarget.focus === "function") {
-        fallbackTarget.focus();
-      }
+      focusWithoutScroll(fallbackTarget);
     }
   }, [location.state, navigate]);
 

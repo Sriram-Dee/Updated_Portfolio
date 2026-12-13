@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
-import { Github, Linkedin, Mail, MapPin, Phone, Send, Twitter } from "lucide-react";
+import { Check, Copy, Github, Linkedin, Mail, MapPin, Phone, Send, Twitter } from "lucide-react";
+import { playChime, playTick } from "@/interactions/soundEngine";
 import {
   sanitizeExternalUrl,
   sanitizeMailtoHref,
@@ -27,6 +28,19 @@ export default function Contact({
   const resolvedProfile = profile ?? data?.profile ?? {};
   const [formState, setFormState] = useState(INITIAL_FORM);
   const [status, setStatus] = useState({ type: "idle", message: "" });
+  const [copiedEmail, setCopiedEmail] = useState(false);
+
+  const handleCopyEmail = async () => {
+    if (!resolvedProfile.email) return;
+    try {
+      await navigator.clipboard?.writeText?.(resolvedProfile.email);
+      playChime(3);
+      setCopiedEmail(true);
+      window.setTimeout(() => setCopiedEmail(false), 1800);
+    } catch {
+      // Ignore clipboard permission denials
+    }
+  };
 
   const nameId = useId();
   const emailId = useId();
@@ -124,25 +138,23 @@ export default function Contact({
   ].filter((item) => Boolean(item.href));
 
   return (
-    <div className="container py-16 md:py-24">
-      <div className="max-w-2xl">
-        <p
-          className="text-xs font-semibold uppercase tracking-widest"
-          style={{ color: "var(--color-accent)" }}
-        >
-          Launchpad
-        </p>
+    <div className="container py-20 md:py-28 lg:pr-44 xl:pr-52">
+      <div
+        className="mb-12 border-b pb-8"
+        style={{ borderColor: "var(--color-border)" }}
+      >
+        <p className="editorial-index mb-3">07 / Launchpad · Direct Line</p>
         <h2
           id={headingId}
-          className="text-h2 mt-2"
+          className="editorial-h2"
           style={{ color: "var(--color-text-primary)" }}
         >
           Get in Touch
         </h2>
       </div>
 
-      <div className="mt-10 grid gap-8 lg:grid-cols-12">
-        <div className="card-base flex flex-col justify-between gap-8 lg:col-span-5">
+      <div className="grid gap-10 lg:grid-cols-12">
+        <div className="flex flex-col justify-between gap-8 lg:col-span-5">
           <div>
             <h3
               className="text-h3"
@@ -158,38 +170,61 @@ export default function Contact({
 
           <div className="space-y-4">
             {mailtoHref && (
-              <a
-                href={mailtoHref}
-                className="flex min-h-[44px] items-center gap-4 rounded-xl border p-4 transition hover:opacity-90"
+              <div
+                className="flex min-h-[44px] items-center gap-3 rounded-xl border p-3 sm:p-4"
                 style={{
                   backgroundColor: "var(--color-surface-elevated)",
                   borderColor: "var(--color-border)",
                 }}
               >
-                <span
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+                <a
+                  href={mailtoHref}
+                  onMouseEnter={() => playTick(980)}
+                  className="flex min-w-0 flex-1 items-center gap-4 rounded-lg transition hover:opacity-90"
+                >
+                  <span
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+                    style={{
+                      backgroundColor: "var(--color-accent)",
+                      color: "var(--color-on-accent)",
+                    }}
+                  >
+                    <Mail size={20} aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span
+                      className="block text-xs font-semibold uppercase tracking-wider"
+                      style={{ color: "var(--color-text-secondary)" }}
+                    >
+                      Email
+                    </span>
+                    <span
+                      className="block break-all text-sm font-medium"
+                      style={{ color: "var(--color-text-primary)" }}
+                    >
+                      {resolvedProfile.email}
+                    </span>
+                  </span>
+                </a>
+                <button
+                  type="button"
+                  onClick={handleCopyEmail}
+                  aria-label="Copy address to clipboard"
+                  title="Copy to clipboard"
+                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-xl border px-2.5 text-xs font-semibold transition-colors"
                   style={{
-                    backgroundColor: "var(--color-accent)",
-                    color: "var(--color-on-accent)",
+                    backgroundColor: "var(--color-main)",
+                    borderColor: "var(--color-border)",
+                    color: copiedEmail ? "var(--color-accent)" : "var(--color-text-secondary)",
                   }}
                 >
-                  <Mail size={20} aria-hidden="true" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span
-                    className="block text-xs font-semibold uppercase tracking-wider"
-                    style={{ color: "var(--color-text-muted)" }}
-                  >
-                    Email
-                  </span>
-                  <span
-                    className="block break-all text-sm font-medium"
-                    style={{ color: "var(--color-text-primary)" }}
-                  >
-                    {resolvedProfile.email}
-                  </span>
-                </span>
-              </a>
+                  {copiedEmail ? (
+                    <Check size={15} aria-hidden="true" />
+                  ) : (
+                    <Copy size={15} aria-hidden="true" />
+                  )}
+                </button>
+              </div>
             )}
 
             {resolvedProfile.location && (
@@ -212,7 +247,7 @@ export default function Contact({
                 <div className="min-w-0 flex-1">
                   <div
                     className="text-xs font-semibold uppercase tracking-wider"
-                    style={{ color: "var(--color-text-muted)" }}
+                    style={{ color: "var(--color-text-secondary)" }}
                   >
                     Location
                   </div>

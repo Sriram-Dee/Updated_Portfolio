@@ -34,42 +34,43 @@ export default function Experience({
   const pathD = buildDataPathD(stops.length);
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-20 sm:px-6 lg:px-8">
-      <div className="mb-12">
-        <p
-          className="text-xs font-semibold uppercase tracking-widest"
-          style={{ color: "var(--color-accent)" }}
-        >
-          Career Flight &amp; Data Path
-        </p>
-        <h2
-          id={headingId}
-          className="font-display mt-2 text-3xl sm:text-4xl"
-          style={{ color: "var(--color-text-primary)" }}
-        >
-          Experience
-        </h2>
+    <div className="container py-20 md:py-28 lg:pr-44 xl:pr-52">
+      <div
+        className="mb-12 flex flex-wrap items-end justify-between gap-4 border-b pb-8"
+        style={{ borderColor: "var(--color-border)" }}
+      >
+        <div>
+          <p className="editorial-index mb-3">04 / Database · Flight &amp; Data Path</p>
+          <h2
+            id={headingId}
+            className="editorial-h2"
+            style={{ color: "var(--color-text-primary)" }}
+          >
+            Experience
+          </h2>
+        </div>
+        {stops.length > 0 && (
+          <p
+            className="text-sm font-medium tabular-nums"
+            style={{ color: "var(--color-text-secondary)" }}
+          >
+            {stops.length} career {stops.length === 1 ? "stop" : "stops"}
+          </p>
+        )}
       </div>
 
       {stops.length === 0 ? (
-        <p
-          className="rounded-2xl border p-6 text-sm"
-          style={{
-            backgroundColor: "var(--color-secondary)",
-            borderColor: "var(--color-border)",
-            color: "var(--color-text-secondary)",
-          }}
-        >
+        <p className="studio-card rounded-2xl p-6 text-sm">
           Experience entries will appear here once enabled.
         </p>
       ) : (
-        <div className="relative pl-10 sm:pl-14">
+        <div className="relative pl-10 sm:pl-16">
           {/* Dynamic SVG data path scrubbed by GSAP ScrollTrigger */}
           <svg
             aria-hidden="true"
             viewBox={`0 0 100 ${viewBoxHeight}`}
             preserveAspectRatio="none"
-            className="pointer-events-none absolute top-0 left-0 h-full w-10 sm:w-14"
+            className="pointer-events-none absolute top-0 left-0 h-full w-10 sm:w-16"
           >
             <path
               d={pathD}
@@ -83,12 +84,15 @@ export default function Experience({
               d={pathD}
               fill="none"
               stroke="var(--color-accent)"
-              strokeWidth="3"
+              strokeWidth="3.5"
               strokeLinecap="round"
             />
           </svg>
 
-          <ol className="space-y-8">
+          <ol
+            className="divide-y border-t border-b"
+            style={{ borderColor: "var(--color-border)" }}
+          >
             {stops.map((exp, index) => {
               const techs = Array.isArray(exp.technologies)
                 ? exp.technologies
@@ -101,36 +105,36 @@ export default function Experience({
                 <li
                   key={exp.id || `${exp.company}-${exp.role}-${index}`}
                   data-experience-stop={index}
-                  className="relative rounded-2xl border p-5 sm:p-6 shadow-sm"
-                  style={{
-                    backgroundColor: "var(--color-secondary)",
-                    borderColor: "var(--color-border)",
-                  }}
+                  className="bento-glow relative py-7 transition-colors sm:py-9"
+                  style={{ borderColor: "var(--color-border)" }}
                 >
                   <span
                     aria-hidden="true"
-                    className="absolute top-6 -left-[2.15rem] flex h-5 w-5 items-center justify-center rounded-full border-2 sm:-left-[2.9rem]"
+                    className="absolute top-8 -left-[2.15rem] flex h-6 w-6 items-center justify-center rounded-full border-2 shadow-sm sm:-left-[3.15rem]"
                     style={{
                       backgroundColor: "var(--color-main)",
                       borderColor: "var(--color-accent)",
                     }}
                   >
                     <span
-                      className="h-2 w-2 rounded-full"
+                      className="h-2.5 w-2.5 rounded-full"
                       style={{ backgroundColor: "var(--color-accent)" }}
                     />
                   </span>
 
-                  <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
+                      <span className="editorial-index mb-1 block text-[10px]">
+                        STOP {String(index + 1).padStart(2, "0")}
+                      </span>
                       <h3
-                        className="text-lg font-semibold"
+                        className="text-xl font-semibold"
                         style={{ color: "var(--color-text-primary)" }}
                       >
                         {exp.role}
                       </h3>
                       <p
-                        className="mt-0.5 flex items-center gap-1.5 text-sm font-medium"
+                        className="mt-1 flex items-center gap-1.5 text-sm font-semibold"
                         style={{ color: "var(--color-accent)" }}
                       >
                         <Briefcase size={15} aria-hidden="true" />
@@ -141,11 +145,11 @@ export default function Experience({
                     <div className="text-left sm:text-right">
                       {exp.period && (
                         <span
-                          className="inline-block rounded-full border px-3 py-1 text-xs font-medium"
+                          className="inline-block rounded-full border px-3.5 py-1 text-xs font-semibold tabular-nums"
                           style={{
                             backgroundColor: "var(--color-main)",
                             borderColor: "var(--color-border)",
-                            color: "var(--color-text-secondary)",
+                            color: "var(--color-text-primary)",
                           }}
                         >
                           {exp.period}
@@ -153,7 +157,7 @@ export default function Experience({
                       )}
                       {exp.location && (
                         <p
-                          className="mt-1 flex items-center gap-1 text-xs sm:justify-end"
+                          className="mt-1.5 flex items-center gap-1 text-xs sm:justify-end"
                           style={{ color: "var(--color-text-muted)" }}
                         >
                           <MapPin size={12} aria-hidden="true" />
@@ -165,23 +169,26 @@ export default function Experience({
 
                   {exp.description && (
                     <div
-                      className="mt-4 space-y-2 text-sm leading-relaxed"
-                      style={{ color: "var(--color-text-secondary)" }}
+                      className="mt-5 space-y-2 border-t pt-4 text-sm leading-relaxed"
+                      style={{
+                        borderColor: "var(--color-border)",
+                        color: "var(--color-text-secondary)",
+                      }}
                     >
                       {renderSafeLines(exp.description)}
                     </div>
                   )}
 
                   {techs.length > 0 && (
-                    <div className="mt-4 flex flex-wrap gap-2">
+                    <div className="mt-5 flex flex-wrap gap-2">
                       {techs.map((tech) => (
                         <span
                           key={tech}
-                          className="rounded-lg border px-2.5 py-1 text-xs font-medium"
+                          className="rounded-xl border px-3 py-1 text-xs font-medium"
                           style={{
-                            backgroundColor: "var(--color-main)",
+                            backgroundColor: "var(--color-surface-elevated)",
                             borderColor: "var(--color-border)",
-                            color: "var(--color-text-secondary)",
+                            color: "var(--color-text-primary)",
                           }}
                         >
                           {tech}

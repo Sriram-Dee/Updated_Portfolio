@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { subscribeHeroSeatedVisibility } from "@/descent/useDescentChoreography";
+import { subscribeHeroSeatedVisibility } from "@/descent/descentRegistry";
 import { getInitials } from "../utils/helpers";
 import {
   PHONE_PHYSICS_DEFAULTS,
@@ -10,6 +10,7 @@ import {
   createSpringState,
   stepSpringPhysics,
 } from "./springPhysics";
+import { playPluck } from "./soundEngine";
 
 const PHONE_WIDTH = PHONE_PHYSICS_DEFAULTS.phoneWidth;
 const PHONE_HEIGHT = PHONE_PHYSICS_DEFAULTS.phoneHeight;
@@ -311,6 +312,7 @@ export function PhoneOnCable({
     };
     stateRef.current.isDragging = true;
     stateRef.current.settled = false;
+    playPluck(0.95);
     startLoop();
   };
 
@@ -326,6 +328,7 @@ export function PhoneOnCable({
     };
     stateRef.current.isDragging = true;
     stateRef.current.settled = false;
+    playPluck(0.95);
     startLoop();
   };
 
@@ -349,6 +352,7 @@ export function PhoneOnCable({
     }
 
     applyImpulse(stateRef.current, vector[0], vector[1]);
+    playPluck(1.1);
     startLoop();
   };
 

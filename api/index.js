@@ -10,7 +10,7 @@ import multiparty from "multiparty";
 import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
-import { loginPayloadSchema } from "./schema.js";
+import { loginPayloadSchema, portfolioSchema } from "./schema.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -82,34 +82,125 @@ function verifyRequestOrigin(req, env) {
   return true;
 }
 
-// Helper: Get default data structure
-function getDefaultData() {
+/**
+ * Validates and sanitizes a phone string for a `tel:` redirect URI.
+ * Returns null if missing or containing invalid/unsafe characters.
+ *
+ * @param {unknown} rawPhone
+ * @returns {string | null}
+ */
+function sanitizePhoneForTel(rawPhone) {
+  if (typeof rawPhone !== "string") return null;
+  const trimmed = rawPhone.trim();
+  if (!trimmed) return null;
+  if (!/^[+\d\s().-]+$/.test(trimmed)) return null;
+  if (trimmed.indexOf("+", 1) !== -1) return null;
+
+  const sanitized = trimmed.replace(/[\s().-]/g, "");
+  const digits = sanitized.replace(/\D/g, "");
+  if (digits.length < 7 || digits.length > 20) return null;
+
+  return sanitized;
+}
+
+/**
+ * Returns a complete V3-compliant default portfolio document.
+ *
+ * @returns {object}
+ */
+export function getDefaultData() {
+  const defaultSummary =
+    "Passionate about creating beautiful, functional web experiences.";
+
   return {
     profile: {
       name: "Your Name",
       title: "Full Stack Developer",
+      tagline: "I build MERN apps and AI-assisted tools.",
       email: "hello@example.com",
+      phone: "",
       location: "Earth",
-      summary:
-        "Passionate about creating beautiful, functional web experiences.",
+      summary: defaultSummary,
       avatar: "",
       github: "",
       linkedin: "",
       twitter: "",
       website: "",
     },
-    skills: {
-      frontend: ["React", "JavaScript", "TypeScript", "CSS", "Tailwind CSS"],
-      backend: ["Node.js", "Express", "Python", "PostgreSQL"],
-      tools: ["Git", "Docker", "AWS", "Figma"],
+    about: {
+      summary: defaultSummary,
+      languages: [],
+      professional_skills: [],
     },
-    experience: [],
+    links: {
+      website_1: "",
+      website_2: "",
+    },
+    skills: {
+      Frontend: [
+        { name: "React", enabled: true },
+        { name: "JavaScript", enabled: true },
+        { name: "TypeScript", enabled: true },
+        { name: "CSS", enabled: true },
+        { name: "Tailwind CSS", enabled: true },
+      ],
+      Backend: [
+        { name: "Node.js", enabled: true },
+        { name: "Express", enabled: true },
+        { name: "Python", enabled: true },
+        { name: "PostgreSQL", enabled: true },
+      ],
+      Tools: [
+        { name: "Git", enabled: true },
+        { name: "Docker", enabled: true },
+        { name: "AWS", enabled: true },
+        { name: "Figma", enabled: true },
+      ],
+    },
     projects: [],
+    experience: [],
     education: [],
     achievements: [],
+    themeV3: {
+      preset: "midnight-cyan",
+      light: {
+        main: "#F5F8FC",
+        secondary: "#E2E9F3",
+        accent: "#0E708A",
+        accentSecondary: "#0F766E",
+        accentTertiary: "#BE185D",
+      },
+      dark: {
+        main: "#0B1220",
+        secondary: "#162033",
+        accent: "#22D3EE",
+        accentSecondary: "#2DD4BF",
+        accentTertiary: "#F472B6",
+      },
+    },
+    theme: {
+      primary: "#0B1220",
+      secondary: "#162033",
+      accent: "#22D3EE",
+      "accent-secondary": "#2DD4BF",
+      "accent-tertiary": "#F472B6",
+      "text-primary": "#F8FAFC",
+      "text-secondary": "#CBD5E1",
+    },
+    _archive: {},
     settings: {
       showEducation: true,
       showAchievements: true,
+      sections: {
+        hero: true,
+        about: true,
+        skills: true,
+        work: true,
+        experience: true,
+        education: true,
+        honors: true,
+        contact: true,
+      },
     },
   };
 }
@@ -366,32 +457,96 @@ export function createApp(options = {}) {
     res.json({ valid: true });
   });
 
+  const isAuthenticatedAdmin = (req) => {
+    const env = getEnv();
+    const token = req.cookies?.[ADMIN_COOKIE_NAME];
+    const jwtSecret = env.JWT_SECRET?.trim();
+    if (!token || !jwtSecret) return false;
+    try {
+      const decoded = jwt.verify(token, jwtSecret);
+      return Boolean(decoded && decoded.admin === true);
+    } catch {
+      return false;
+    }
+  };
+
   // Get portfolio data
-  app.get("/api/portfolio", async (req, res) => {
+  app.get("/api/portfolio", async (req, res, next) => {
     try {
       const { data } = await getData();
-      res.json(data);
+      const isAdmin = isAuthenticatedAdmin(req);
+      const isFresh = req.query.fresh === "1";
+
+      res.set("Vary", "Cookie");
+      res.set(
+        "Cache-Control",
+        isAdmin || isFresh
+          ? "no-store"
+          : "public, max-age=60, stale-while-revalidate=300",
+      );
+
+      if (isAdmin) {
+        return res.json(data);
+      }
+
+      const rawPhone =
+        typeof data?.profile?.phone === "string"
+          ? data.profile.phone.trim()
+          : "";
+      const publicProfile = { ...(data?.profile || {}) };
+      delete publicProfile.phone;
+      publicProfile.hasPhone = Boolean(rawPhone);
+
+      return res.json({
+        ...data,
+        profile: publicProfile,
+      });
     } catch (error) {
-      console.error("Error fetching portfolio:", error);
-      res.status(500).json({ error: "Failed to fetch portfolio data" });
+      return next(error);
     }
   });
 
-  // Update portfolio data (protected)
-  app.post("/api/portfolio", authMiddleware, async (req, res) => {
+  // Redirect to sanitized tel: URI without exposing phone number in public JSON
+  app.get("/api/contact/call", async (req, res, next) => {
     try {
-      const newData = req.body;
+      const { data } = await getData();
+      const sanitized = sanitizePhoneForTel(data?.profile?.phone);
+      if (!sanitized) {
+        return res.status(404).json({ error: "Phone number not configured" });
+      }
+      res.set("Cache-Control", "no-store");
+      return res.redirect(302, `tel:${sanitized}`);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  // Update portfolio data (protected + strict V3 Zod validation)
+  app.post("/api/portfolio", authMiddleware, async (req, res, next) => {
+    try {
+      const parsed = portfolioSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: "Validation failed",
+          details: parsed.error.issues.map((issue) => ({
+            path: issue.path.join("."),
+            message: issue.message,
+          })),
+        });
+      }
 
       // Get current SHA for GitHub update
       const { sha } = await getData();
 
-      // Save data
-      await saveData(newData, sha);
+      // Save validated data
+      await saveData(parsed.data, sha);
 
-      res.json({ success: true, message: "Portfolio updated successfully" });
+      return res.json({
+        success: true,
+        message: "Portfolio updated successfully",
+      });
     } catch (error) {
-      console.error("Error updating portfolio:", error);
-      res.status(500).json({ error: "Failed to update portfolio" });
+      return next(error);
     }
   });
 

@@ -1,0 +1,66 @@
+# Portfolio V3 Verification & Launch Runbook (`specs/09-verification.md`)
+
+**Branch:** `V3` (branched from `origin/v2_portfolio`)  
+**Scope:** Complete V3 redesign inside `portfolio_v3/` (`portfolio_v2/` unmodified)  
+**Preview Indexing Guard:** `noindex, nofollow` meta + `X-Robots-Tag` headers active by default until launch cutover.
+
+---
+
+## 1. Automated Verification Results
+
+All checks below ran after the final application code edit (`HeroCharacterSlot`, `Footer`, `ThemeProvider`, `useDescentChoreography`, and redesigned UI sections).
+
+| Check | Command | Outcome | Observed Result |
+| --- | --- | --- | --- |
+| **ESLint** | `npm run lint` | PASS | `0` errors, `0` warnings (`client/`) |
+| **Server Unit & Security Tests** | `npm run test:server` | PASS | **6/6 suites, 53/53 tests passed** (`schema`, `migration`, `auth`, `portfolioApi`, `contactUploadSecurity`) |
+| **Client Unit & Component Tests** | `npm run test:client` | PASS | **13/13 files, 182/182 tests passed** (`theme`, `themeProvider`, `sectionHelpers`, `interactions`, `portfolioContext`, `portfolioShell`, `appRouter`, `descent`, `sectionsBatchA`, `sectionsBatchB`, `adminPanel`, `wave4HeroExperience`, `smoke`) |
+| **Production Build** | `npm run build` | PASS | Built `../frontend` cleanly (`vite build`) |
+| **Bundle Budget** | `npm run check:bundle` | PASS | Initial `/` JS: `387.22 KB` raw / **`124.93 KB` gzip** (`< 200.00 KB` budget) |
+| **E2E, Responsive & Axe-Core** | `npm run test:e2e` | PASS | **8/8 Playwright tests passed** across `360px`, `390px`, `768px`, `1024px`, `1440px` (`0` overflow, `0` console errors, `>= 44x44px` touch targets, `/projects/:id` Escape scroll/focus restore, `/projects` tag filtering, theme persistence, and **0 critical `axe-core` violations** across `/`, `/projects`, `/projects/:id` in light & dark modes) |
+| **Mobile Lighthouse (`/`)** | `node scratch/run-lighthouse.mjs` (gzip local host + migrated fixture) | PASS | **Performance: `93`**, **Accessibility: `100`**, **Best Practices: `100`**, **`LCP`: `1987ms`**, **`FCP`: `787ms`**, **`CLS`: `0`**, **`TBT`: `292ms`** (`SEO: 58` expected while `noindex, nofollow` preview guard is active) |
+| **Dependency Audit** | `npm audit --audit-level=high` | PASS | Root: `0` high/critical (`18` moderate dev-only `jest`/`glob` chain); `client/`: `0` vulnerabilities; `server/`: `0` vulnerabilities |
+| **Migration Dry-Run** | `npm run migrate:v3 -- --dry-run` | PASS | Normalized `39` skills, `8` projects, `2` experience, `2` education, `4` achievements; initialized `midnight-cyan`; preserved `_archive`; flagged 3 pre-existing data items |
+
+---
+
+## 2. Security Checklist Summary
+
+- **Auth & Cookies (`QA-01`):** `httpOnly; SameSite=Lax; Secure` (prod) 2h JWT cookie (`portfolio_admin_token`), fail-closed `503` when `JWT_SECRET` or `ADMIN_PASSWORD_HASH` missing, 5-attempt / 15m IP lockout (`429 + Retry-After`), Origin/Referer CSRF check on cookie-authenticated mutations.
+- **API & Validation (`QA-02`, `DM-02`, `DM-03`):** Strict Zod validation (`api/schema.js`) rejecting unknown keys, `> 3` featured projects, duplicate IDs, non-HTTPS links/images; `2mb` `/api/portfolio` and `16kb` `/api/login` + `/api/contact` body limits; sanitized error envelopes without stack traces/secrets.
+- **Phone Privacy:** `profile.phone` stripped from unauthenticated `GET /api/portfolio` (replaced with `hasPhone: true`); mobile `Call me` uses `GET /api/contact/call` (`302 tel:...`), keeping phone digits out of visible DOM text and `aria-label`.
+- **Contact & Upload (`QA-03`, `QA-04`, `QA-05`):** Contact form validates fields, supports `EMAIL_APP_PASSWORD || EMAIL_PASS`, HTML-escapes email content, and rate-limits `POST /api/contact` (`5 / 15m`); upload route verifies JPEG/PNG/WebP/AVIF MIME + magic bytes (`5 MB` max) and unlinks temp files in `finally`.
+- **CSP & Headers:** `helmet` CSP computes SHA-256 hashes for inline scripts in `frontend/index.html`; `frontend/` build output gitignored on `V3`.
+
+---
+
+## 3. Known Limitations & Flagged Production Data Items
+
+1. **Vector-Rendered Character Art:** The 7 `1200x1600` RGBA WebP character sprites (`client/public/images/character/*.webp`) plus the `450x600` mobile variant (`seated-mobile.webp`) are clean studio vector illustrations rendered for V3 choreography. They follow `characterContract.js` so custom photography or upgraded illustrations can swap cleanly in place.
+2. **Serverless Rate-Limit State:** `express-rate-limit` stores counters in-memory inside serverless invocations (cold starts reset counters; suitable for abuse throttling, not distributed billing quotas).
+3. **Simulated CPU Contention Notice:** Running Lighthouse sequentially inside a heavy back-to-back test marathon on a throttled laptop yielded transient `Performance: 75` (`tbtMs: 1150`); clean standalone mobile Lighthouse on the built `frontend/` bundle measured **`Performance: 93`, `LCP: 1987ms`, `TBT: 292ms`, `CLS: 0`, `Accessibility: 100`**.
+4. **3 Pre-Existing Data Warnings Flagged by `npm run migrate:v3 -- --dry-run` (Admin cleanup recommended):**
+   - **HappiQuick (`projects[5].images[0]`):** Stored as an unreachable `blob:` URL (`blob:https://updated-portfolio-nine-self.vercel.app/...`). The V3 frontend safely renders the interactive **System Blueprint SVG** fallback in Projects/Grid until re-uploaded via `/admin`.
+   - **Draco Fitness (`projects[0].github`):** Points to `kadora-fitness-app` (`https://github.com/Sriram-Dee/kadora-fitness-app`) while `demoUrl` references `draco-fitness-app` (verify intended repository link in `/admin`).
+   - **Claude Code in Action (`achievements[3].link`):** Uses insecure `http://` scheme (`http://verify.skilljar.com/c/k7y6p5tyd9gr`); V3 `sanitizeExternalUrl` suppresses non-HTTPS credential links until updated to `https://` or re-verified in `/admin`.
+
+---
+
+## 4. Production Launch Runbook
+
+1. **Back up & Migrate Live Data:**
+   - Save a backup copy of production `data.json` (both local `server/data.json` if used and GitHub `GITHUB_DATA_PATH`).
+   - Run `npm run migrate:v3 -- --dry-run` against the target JSON file, inspect the summary, then execute `npm run migrate:v3` (which creates a timestamped backup before writing V3 schema data).
+   - Commit/upload the migrated `data.json` to the configured `GITHUB_REPO` / `GITHUB_DATA_PATH` for Vercel serverless reads.
+2. **Verify Production Environment Variables (Vercel Dashboard):**
+   - `JWT_SECRET` (random >= 32 bytes), `ADMIN_PASSWORD_HASH` (via `npm run generate-hash`)
+   - `EMAIL_USER`, `EMAIL_APP_PASSWORD`, `CONTACT_TO_EMAIL`
+   - `GITHUB_TOKEN`, `GITHUB_OWNER`, `GITHUB_REPO`, `GITHUB_DATA_PATH`
+   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
+   - `ALLOWED_ORIGINS` (production domain(s))
+3. **Cut Over Domain & Remove Preview `noindex`:**
+   - Remove `<meta name="robots" content="noindex, nofollow" />` in `client/index.html` and remove `X-Robots-Tag: noindex, nofollow` in `vercel.json` (or set `PREVIEW_NOINDEX=false` on the server).
+   - Rebuild (`npm run build`), bind custom/production domain in Vercel, and verify `/`, `/projects`, `/projects/:id`, `/login`, and `/admin`.
+4. **Post-Cutover Content Polish in `/admin`:**
+   - Re-upload project image for *HappiQuick*.
+   - Update *Claude Code in Action* certificate link to `https://` if supported, and confirm *Draco Fitness* repository URL.

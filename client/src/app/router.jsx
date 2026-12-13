@@ -1,5 +1,5 @@
 import { Suspense, lazy } from "react";
-import { Link, Route, Routes } from "react-router-dom";
+import { Link, Outlet, Route, Routes } from "react-router-dom";
 import axios from "axios";
 import ProtectedRoute from "@/components/ProtectedRoute";
 
@@ -62,6 +62,30 @@ const LazyProjectOverlay = createLazyModule(
 
 const LazyLogin = lazy(() => import("@/pages/Login"));
 const LazyAdmin = lazy(() => import("@/pages/Admin"));
+const LazyToaster = lazy(() =>
+  import("react-hot-toast").then((mod) => ({ default: mod.Toaster }))
+);
+
+function AdminToaster() {
+  return (
+    <Suspense fallback={null}>
+      <LazyToaster
+        position="top-right"
+        toastOptions={{
+          duration: 4000,
+          style: {
+            background: "var(--color-surface-elevated, #162033)",
+            color: "var(--color-text-primary, #F8FAFC)",
+            border: "1px solid var(--color-border, #3A4353)",
+            borderRadius: "12px",
+            boxShadow:
+              "var(--shadow-lg, 0 12px 24px -4px rgba(0, 0, 0, 0.45))",
+          },
+        }}
+      />
+    </Suspense>
+  );
+}
 
 /**
  * Accessible Suspense fallback displayed while lazy route chunks load.
@@ -142,6 +166,15 @@ export function NotFoundPage() {
   );
 }
 
+function PortfolioOverlayLayout({ PortfolioShellComponent }) {
+  return (
+    <>
+      <PortfolioShellComponent renderOutlet={false} />
+      <Outlet />
+    </>
+  );
+}
+
 /**
  * Application route tree exported separately from BrowserRouter so tests can mount
  * routes inside MemoryRouter and optionally override route components.
@@ -158,7 +191,25 @@ export function AppRoutes({ components = {} } = {}) {
 
   return (
     <Routes>
-      <Route path="/" element={<PortfolioShellComponent />} />
+      <Route
+        element={
+          <PortfolioOverlayLayout
+            PortfolioShellComponent={PortfolioShellComponent}
+          />
+        }
+      >
+        <Route path="/" element={null} />
+        <Route
+          path="/projects/:id"
+          element={
+            <Suspense
+              fallback={<RouteFallback label="Loading project details..." />}
+            >
+              <ProjectOverlayComponent />
+            </Suspense>
+          }
+        />
+      </Route>
       <Route
         path="/projects"
         element={
@@ -168,22 +219,10 @@ export function AppRoutes({ components = {} } = {}) {
         }
       />
       <Route
-        path="/projects/:id"
-        element={
-          <>
-            <PortfolioShellComponent />
-            <Suspense
-              fallback={<RouteFallback label="Loading project details..." />}
-            >
-              <ProjectOverlayComponent />
-            </Suspense>
-          </>
-        }
-      />
-      <Route
         path="/login"
         element={
           <Suspense fallback={<RouteFallback label="Loading login..." />}>
+            <AdminToaster />
             <LoginComponent />
           </Suspense>
         }
@@ -193,6 +232,7 @@ export function AppRoutes({ components = {} } = {}) {
         element={
           <ProtectedRoute>
             <Suspense fallback={<RouteFallback label="Loading admin..." />}>
+              <AdminToaster />
               <AdminComponent />
             </Suspense>
           </ProtectedRoute>

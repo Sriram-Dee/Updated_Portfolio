@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Navbar from "@/components/portfolio/Navbar";
+import HeroSection from "../sections/Hero.jsx";
+import { ParallaxRail } from "../descent/ParallaxRail.jsx";
+import { MagneticCursor } from "../interactions/MagneticCursor.jsx";
 import {
   PortfolioErrorPanel,
   PortfolioRevalidateNotice,
@@ -96,15 +99,20 @@ export const SECTION_META = {
   },
 };
 
-const sectionModules = import.meta.glob(
-  "../sections/{Hero,About,Skills,Projects,Experience,Education,Honors,Contact,Footer}.jsx",
-  { eager: true }
-);
+// Keep Hero synchronous for LCP/FCP; lazy-load below-the-fold sections and GSAP descent.
+const LazySectionComponents = {
+  about: lazy(() => import("../sections/About.jsx")),
+  skills: lazy(() => import("../sections/Skills.jsx")),
+  work: lazy(() => import("../sections/Projects.jsx")),
+  experience: lazy(() => import("../sections/Experience.jsx")),
+  education: lazy(() => import("../sections/Education.jsx")),
+  honors: lazy(() => import("../sections/Honors.jsx")),
+  contact: lazy(() => import("../sections/Contact.jsx")),
+  footer: lazy(() => import("../sections/Footer.jsx")),
+};
 
-const descentModules = import.meta.glob(
-  "../descent/{DescentStage,StackLayer}.jsx",
-  { eager: true }
-);
+const LazyDescentStage = lazy(() => import("../descent/DescentStage.jsx"));
+const LazyStackLayer = lazy(() => import("../descent/StackLayer.jsx"));
 
 /**
  * Computes ordered visible section IDs from portfolio settings flags.
@@ -136,18 +144,17 @@ function resolveSectionComponent(id, meta, overrides) {
       return overrides[meta.componentName];
     }
   }
-  const mod = meta?.modulePath ? sectionModules[meta.modulePath] : null;
-  if (!mod) return null;
-  return mod.default ?? (meta?.componentName ? mod[meta.componentName] : null) ?? null;
+  if (id === "hero") return HeroSection;
+  return LazySectionComponents[id] ?? null;
 }
 
-function resolveDescentComponent(name, modulePath, overrides) {
+function resolveDescentComponent(name, _modulePath, overrides) {
   if (overrides?.[name]) {
     return overrides[name];
   }
-  const mod = descentModules[modulePath];
-  if (!mod) return null;
-  return mod.default ?? mod[name] ?? null;
+  if (name === "DescentStage") return LazyDescentStage;
+  if (name === "StackLayer") return LazyStackLayer;
+  return null;
 }
 
 function DefaultSectionContent({ id, meta, data }) {
@@ -184,11 +191,89 @@ export default function PortfolioShell({
   sectionComponents,
   descentComponents,
   overlay = null,
+  renderOutlet = true,
   children = null,
 } = {}) {
   const { data, loading, error, refetch } = usePortfolio();
   const location = useLocation();
   const [activeSection, setActiveSection] = useState("hero");
+  const [mountStage, setMountStage] = useState(() =>
+    sectionComponents ? 4 : 0
+  );
+  const [descentReady, setDescentReady] = useState(() =>
+    Boolean(descentComponents)
+  );
+  const [secondarySectionsReady, setSecondarySectionsReady] = useState(() =>
+    Boolean(sectionComponents)
+  );
+
+  useEffect(() => {
+    if (mountStage >= 4 || typeof window === "undefined") return undefined;
+    const id = window.setTimeout(() => setMountStage((prev) => prev + 1), 24);
+    return () => window.clearTimeout(id);
+  }, [mountStage]);
+
+  useEffect(() => {
+    if (secondarySectionsReady || typeof window === "undefined") return undefined;
+    const reveal = () => setSecondarySectionsReady(true);
+    window.addEventListener("scroll", reveal, { passive: true, once: true });
+    window.addEventListener("wheel", reveal, { passive: true, once: true });
+    window.addEventListener("touchstart", reveal, { passive: true, once: true });
+    window.addEventListener("pointerdown", reveal, { passive: true, once: true });
+    window.addEventListener("keydown", reveal, { passive: true, once: true });
+    return () => {
+      window.removeEventListener("scroll", reveal);
+      window.removeEventListener("wheel", reveal);
+      window.removeEventListener("touchstart", reveal);
+      window.removeEventListener("pointerdown", reveal);
+      window.removeEventListener("keydown", reveal);
+    };
+  }, [secondarySectionsReady]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const reducedMotion = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    if (reducedMotion) return undefined;
+
+    let rafId = 0;
+    const syncScrollVar = () => {
+      rafId = 0;
+      document.documentElement.style.setProperty(
+        "--sy",
+        `${Math.round(window.scrollY)}px`
+      );
+    };
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(syncScrollVar);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (descentReady || typeof window === "undefined") {
+      return undefined;
+    }
+
+    const activate = () => setDescentReady(true);
+
+    window.addEventListener("scroll", activate, { passive: true, once: true });
+    window.addEventListener("wheel", activate, { passive: true, once: true });
+    window.addEventListener("touchstart", activate, { passive: true, once: true });
+    window.addEventListener("pointerdown", activate, { passive: true, once: true });
+
+    return () => {
+      window.removeEventListener("scroll", activate);
+      window.removeEventListener("wheel", activate);
+      window.removeEventListener("touchstart", activate);
+      window.removeEventListener("pointerdown", activate);
+    };
+  }, [descentReady]);
 
   const visibleSectionIds = useMemo(
     () => getVisibleSections(data?.settings),
@@ -311,9 +396,14 @@ export default function PortfolioShell({
         <Navbar sections={navSections} activeSection={activeSection} />
       </header>
 
+      <MagneticCursor />
+      <ParallaxRail sections={navSections} activeSection={activeSection} />
+
       <main id="main-content" tabIndex={-1} className="relative outline-none">
-        {DescentStage && (
-          <DescentStage visibleSections={visibleSectionIds} data={data} />
+        {descentReady && DescentStage && (
+          <Suspense fallback={null}>
+            <DescentStage visibleSections={visibleSectionIds} data={data} />
+          </Suspense>
         )}
 
         {visibleSectionIds.map((id) => {
@@ -324,9 +414,41 @@ export default function PortfolioShell({
             sectionComponents
           );
           const isLaunchpad = id === "contact";
+          const deferRender =
+            id !== "hero" && id !== "about" ? "below-fold-section " : "";
           const sectionClassName = isLaunchpad
-            ? "relative min-h-[100dvh] w-full overflow-x-clip scroll-mt-24"
-            : "relative min-h-[100dvh] md:min-h-[150dvh] w-full overflow-x-clip scroll-mt-24";
+            ? `${deferRender}relative min-h-[100dvh] w-full overflow-x-clip scroll-mt-24`
+            : `${deferRender}relative min-h-[100dvh] md:min-h-[150dvh] w-full overflow-x-clip scroll-mt-24`;
+
+          const renderedContent = SectionComponent ? (
+            <SectionComponent
+              data={data}
+              profile={data?.profile}
+              about={data?.about}
+              skills={data?.skills}
+              projects={data?.projects}
+              experience={data?.experience}
+              education={data?.education}
+              achievements={data?.achievements}
+              links={data?.links}
+              settings={data?.settings}
+              headingId={meta.headingId}
+              sectionId={id}
+            />
+          ) : (
+            <DefaultSectionContent id={id} meta={meta} data={data} />
+          );
+
+          const isDeferredSecondary =
+            id === "skills" ||
+            id === "experience" ||
+            id === "education" ||
+            id === "honors";
+          const stageThreshold =
+            id === "hero" ? 0 : id === "about" ? 1 : id === "work" ? 2 : 3;
+          const canRenderSection =
+            mountStage >= stageThreshold &&
+            (!isDeferredSecondary || secondarySectionsReady);
 
           return (
             <section
@@ -335,23 +457,20 @@ export default function PortfolioShell({
               aria-labelledby={meta.headingId}
               className={sectionClassName}
             >
-              {StackLayer && <StackLayer sectionId={id} layer={meta.layer} />}
+              {descentReady && StackLayer && (
+                <Suspense fallback={null}>
+                  <StackLayer sectionId={id} layer={meta.layer} />
+                </Suspense>
+              )}
               <div className="relative z-10 w-full">
-                {SectionComponent ? (
-                  <SectionComponent
-                    data={data}
-                    profile={data?.profile}
-                    about={data?.about}
-                    skills={data?.skills}
-                    projects={data?.projects}
-                    experience={data?.experience}
-                    education={data?.education}
-                    achievements={data?.achievements}
-                    links={data?.links}
-                    settings={data?.settings}
-                    headingId={meta.headingId}
-                    sectionId={id}
-                  />
+                {id === "hero" ? (
+                  renderedContent
+                ) : canRenderSection ? (
+                  <Suspense
+                    fallback={<DefaultSectionContent id={id} meta={meta} data={data} />}
+                  >
+                    {renderedContent}
+                  </Suspense>
                 ) : (
                   <DefaultSectionContent id={id} meta={meta} data={data} />
                 )}
@@ -363,22 +482,28 @@ export default function PortfolioShell({
 
       <footer
         id="footer"
-        className="relative min-h-[50dvh] w-full overflow-x-clip border-t"
+        className="below-fold-section relative min-h-[50dvh] w-full overflow-x-clip border-t"
         style={{
           backgroundColor: "var(--color-secondary)",
           borderColor: "var(--color-border)",
         }}
       >
-        {StackLayer && <StackLayer sectionId="footer" layer="launchpad" />}
+        {descentReady && StackLayer && (
+          <Suspense fallback={null}>
+            <StackLayer sectionId="footer" layer="launchpad" />
+          </Suspense>
+        )}
         <div className="relative z-10 w-full">
-          {FooterComponent ? (
-            <FooterComponent
-              data={data}
-              profile={data?.profile}
-              links={data?.links}
-              settings={data?.settings}
-              embedded
-            />
+          {FooterComponent && mountStage >= 4 ? (
+            <Suspense fallback={<div className="container py-12 text-small">&copy; {new Date().getFullYear()}</div>}>
+              <FooterComponent
+                data={data}
+                profile={data?.profile}
+                links={data?.links}
+                settings={data?.settings}
+                embedded
+              />
+            </Suspense>
           ) : (
             <div className="container py-12 text-small">
               <p>
@@ -393,7 +518,7 @@ export default function PortfolioShell({
       <PortfolioRevalidateNotice />
       {overlay}
       {children}
-      <Outlet />
+      {renderOutlet ? <Outlet /> : null}
     </div>
   );
 }

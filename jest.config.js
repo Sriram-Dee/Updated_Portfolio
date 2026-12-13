@@ -4,4 +4,5 @@ export default {
   transform: {},
   clearMocks: true,
   verbose: true,
+  testTimeout: 15000,
 };

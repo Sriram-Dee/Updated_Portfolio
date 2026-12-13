@@ -147,13 +147,22 @@ function applyDocumentTheme(mode, tokens) {
     return;
   }
   const root = document.documentElement;
-  root.dataset.theme = mode;
-  root.style.colorScheme = mode;
+  if (root.dataset.theme !== mode) {
+    root.dataset.theme = mode;
+  }
+  if (root.style.colorScheme !== mode) {
+    root.style.colorScheme = mode;
+  }
 
   for (const [prop, value] of Object.entries(tokens)) {
-    root.style.setProperty(prop, value);
+    if (root.style.getPropertyValue(prop) !== value) {
+      root.style.setProperty(prop, value);
+    }
   }
-  if (tokens["--color-main"]) {
+  if (
+    tokens["--color-main"] &&
+    root.style.getPropertyValue("--color-primary") !== tokens["--color-main"]
+  ) {
     root.style.setProperty("--color-primary", tokens["--color-main"]);
   }
 }

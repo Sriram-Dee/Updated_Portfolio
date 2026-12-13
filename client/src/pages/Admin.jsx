@@ -1,37 +1,40 @@
-import { useState, useEffect, useRef } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { motion, AnimatePresence, Reorder } from "framer-motion";
 import toast from "react-hot-toast";
 import {
-  User,
-  Briefcase,
-  GraduationCap,
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   Award,
-  FolderKanban,
-  Settings,
-  LogOut,
-  Save,
-  Menu,
-  X,
-  Plus,
-  Trash2,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Upload,
+  Briefcase,
+  Code2,
   Eye,
   EyeOff,
+  FolderKanban,
+  GraduationCap,
+  GripVertical,
+  LogOut,
+  Menu,
   Palette,
-  Code2,
+  Plus,
+  Save,
+  Settings,
+  Trash2,
+  Upload,
+  User,
+  X,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
-import { Button, Input, Textarea, Modal, Badge } from "@/components/ui";
-import { GradientText, SpotlightCard } from "@/components/effects";
+import { Badge, Button } from "@/components/ui";
+import { DEFAULT_THEME_V3, THEME_PRESETS } from "@/theme/presets";
+import { evaluatePaletteContrast } from "@/theme/contrast";
+import { computeThemeTokens } from "@/theme/tokens";
 import { cn, generateId } from "@/utils/helpers";
 
-// Sidebar Navigation Items
-const navItems = [
+const NAV_ITEMS = [
   { id: "theme", label: "Theme", icon: Palette },
   { id: "profile", label: "Profile", icon: User },
   { id: "skills", label: "Skills", icon: Code2 },
@@ -42,21 +45,166 @@ const navItems = [
   { id: "settings", label: "Site Settings", icon: Settings },
 ];
 
-// Image Upload Component
-// Image Upload Component
-const ImageUploader = ({
+const DEFAULT_SECTIONS = {
+  hero: true,
+  about: true,
+  skills: true,
+  work: true,
+  experience: true,
+  education: true,
+  honors: true,
+  contact: true,
+};
+
+const SECTION_SETTING_OPTIONS = [
+  { id: "hero", label: "Hero" },
+  { id: "about", label: "About" },
+  { id: "skills", label: "Skills" },
+  { id: "work", label: "Work / Projects" },
+  { id: "experience", label: "Experience" },
+  { id: "education", label: "Education" },
+  { id: "honors", label: "Honors & Awards" },
+  { id: "contact", label: "Contact" },
+];
+
+const MAX_FEATURED_PROJECTS = 3;
+
+const FIELD_INPUT_CLASS =
+  "w-full rounded-xl border px-3.5 py-2.5 text-sm transition focus:outline-none focus:ring-2";
+
+const FIELD_STYLE = {
+  backgroundColor: "var(--color-main)",
+  borderColor: "var(--color-border)",
+  color: "var(--color-text-primary)",
+};
+
+function FieldInput({ label, id: providedId, className, ...props }) {
+  const autoId = useId();
+  const fieldId = providedId || autoId;
+  return (
+    <div className="space-y-1.5">
+      {label && (
+        <label
+          htmlFor={fieldId}
+          className="block text-sm font-medium"
+          style={{ color: "var(--color-text-secondary)" }}
+        >
+          {label}
+        </label>
+      )}
+      <input
+        id={fieldId}
+        className={cn(FIELD_INPUT_CLASS, className)}
+        style={FIELD_STYLE}
+        {...props}
+      />
+    </div>
+  );
+}
+
+function FieldTextarea({
+  label,
+  id: providedId,
+  maxLength,
+  value = "",
+  className,
+  ...props
+}) {
+  const autoId = useId();
+  const fieldId = providedId || autoId;
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        {label && (
+          <label
+            htmlFor={fieldId}
+            className="block text-sm font-medium"
+            style={{ color: "var(--color-text-secondary)" }}
+          >
+            {label}
+          </label>
+        )}
+        {typeof maxLength === "number" && (
+          <span
+            className="text-xs tabular-nums"
+            style={{ color: "var(--color-text-muted)" }}
+          >
+            {String(value).length}/{maxLength}
+          </span>
+        )}
+      </div>
+      <textarea
+        id={fieldId}
+        value={value}
+        maxLength={maxLength}
+        className={cn(FIELD_INPUT_CLASS, "min-h-[84px] resize-y", className)}
+        style={FIELD_STYLE}
+        {...props}
+      />
+    </div>
+  );
+}
+
+function SectionCard({ title, children, actions }) {
+  return (
+    <section
+      className="mb-6 rounded-2xl border p-5 sm:p-6 shadow-sm"
+      style={{
+        backgroundColor: "var(--color-secondary)",
+        borderColor: "var(--color-border)",
+      }}
+    >
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-lg font-semibold">{title}</h3>
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function ToggleSwitch({ label, checked, onToggle, className }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={Boolean(checked)}
+      aria-label={label}
+      onClick={onToggle}
+      className={cn(
+        "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border p-0.5 transition-colors focus:outline-none focus-visible:ring-2",
+        className,
+      )}
+      style={{
+        backgroundColor: checked ? "var(--color-accent)" : "var(--color-main)",
+        borderColor: checked ? "var(--color-accent)" : "var(--color-border)",
+      }}
+    >
+      <span
+        className={cn(
+          "inline-block h-5 w-5 rounded-full transition-transform",
+          checked ? "translate-x-5" : "translate-x-0",
+        )}
+        style={{
+          backgroundColor: checked
+            ? "var(--color-on-accent)"
+            : "var(--color-text-muted)",
+        }}
+      />
+    </button>
+  );
+}
+
+function ImageUploader({
   value,
   onChange,
   onFileSelect,
   label,
-  className,
+  ariaLabel,
   onPreview,
-}) => {
+}) {
+  const inputId = useId();
   const [preview, setPreview] = useState(value);
-  // Stable ID for the input
-  const [uniqueId] = useState(
-    () => `file-upload-${Math.random().toString(36).substr(2, 9)}`,
-  );
 
   useEffect(() => {
     setPreview(value);
@@ -66,266 +214,605 @@ const ImageUploader = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Create local preview URL
     const objectUrl = URL.createObjectURL(file);
     setPreview(objectUrl);
-
-    // Notify parent to queue upload
     if (onFileSelect) {
       onFileSelect(file, objectUrl);
     }
-
-    // Update parent value with local URL (for preview)
     onChange(objectUrl);
   };
 
+  const resolvedAriaLabel =
+    ariaLabel || (label ? `${label} upload` : "Image upload");
+
   return (
-    <div className={cn("space-y-2", className)}>
+    <div className="space-y-2">
       {label && (
-        <label className="block text-sm font-medium text-text-secondary">
+        <span
+          className="block text-sm font-medium"
+          style={{ color: "var(--color-text-secondary)" }}
+        >
           {label}
-        </label>
+        </span>
       )}
       <div className="flex items-center gap-4">
-        <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-surface border border-border group">
+        <div
+          className="relative h-20 w-20 overflow-hidden rounded-xl border"
+          style={{
+            backgroundColor: "var(--color-main)",
+            borderColor: "var(--color-border)",
+          }}
+        >
           {preview ? (
             <img
               src={preview}
-              alt="Preview"
+              alt={label || "Uploaded preview"}
               className={cn(
-                "w-full h-full object-cover",
-                onPreview && "cursor-pointer hover:opacity-80 transition",
+                "h-full w-full object-cover",
+                onPreview && "cursor-pointer transition hover:opacity-80",
               )}
               onClick={() => onPreview && onPreview(preview)}
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-text-muted">
-              <Upload size={24} />
+            <div
+              className="flex h-full w-full items-center justify-center"
+              style={{ color: "var(--color-text-muted)" }}
+            >
+              <Upload size={22} />
             </div>
           )}
         </div>
         <div>
           <input
+            id={inputId}
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp,image/avif"
+            aria-label={resolvedAriaLabel}
             onChange={handleFileChange}
-            className="sr-only" // Use sr-only for better accessibility/behavior than hidden
-            id={uniqueId}
+            className="sr-only"
           />
-          <label htmlFor={uniqueId} className="cursor-pointer inline-block">
-            <Button
-              variant="outline"
-              size="sm"
-              as="span"
-              className="pointer-events-none" // Prevent button from capturing click, let label handle it
-            >
-              {value ? "Change" : "Upload"}
-            </Button>
+          <label
+            htmlFor={inputId}
+            className="inline-flex min-h-[44px] cursor-pointer items-center rounded-xl border px-4 py-2 text-sm font-medium transition hover:opacity-90"
+            style={{
+              backgroundColor: "var(--color-main)",
+              borderColor: "var(--color-border)",
+              color: "var(--color-text-primary)",
+            }}
+          >
+            {value ? "Change" : "Upload"}
           </label>
         </div>
       </div>
     </div>
   );
-};
+}
 
-// Section Card Component
-const SectionCard = ({ title, children, actions }) => (
-  <SpotlightCard className="glass p-6 mb-6">
-    <div className="flex items-center justify-between mb-6">
-      <h3 className="text-lg font-bold">{title}</h3>
-      {actions && <div className="flex gap-2">{actions}</div>}
+function TagArrayEditor({
+  items = [],
+  onChange,
+  inputAriaLabel,
+  addButtonLabel,
+  placeholder,
+  removePrefix = "Remove",
+}) {
+  const [draft, setDraft] = useState("");
+  const inputId = useId();
+
+  const addItem = () => {
+    const trimmed = draft.trim();
+    if (!trimmed) return;
+    if (!items.includes(trimmed)) {
+      onChange([...items, trimmed]);
+    }
+    setDraft("");
+  };
+
+  const removeItem = (idx) => {
+    onChange(items.filter((_, i) => i !== idx));
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        {items.map((item, idx) => (
+          <span
+            key={`${item}-${idx}`}
+            className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium"
+            style={{
+              backgroundColor: "var(--color-main)",
+              borderColor: "var(--color-border)",
+              color: "var(--color-text-primary)",
+            }}
+          >
+            <span>{item}</span>
+            <button
+              type="button"
+              aria-label={`${removePrefix} ${item}`}
+              onClick={() => removeItem(idx)}
+              className="rounded-full p-0.5 hover:opacity-75"
+              style={{ color: "var(--color-text-muted)" }}
+            >
+              <X size={12} />
+            </button>
+          </span>
+        ))}
+        {items.length === 0 && (
+          <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+            None added yet
+          </span>
+        )}
+      </div>
+
+      <div className="flex gap-2">
+        <input
+          id={inputId}
+          type="text"
+          aria-label={inputAriaLabel}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              addItem();
+            }
+          }}
+          placeholder={placeholder}
+          className={cn(FIELD_INPUT_CLASS, "flex-1")}
+          style={FIELD_STYLE}
+        />
+        <Button type="button" variant="outline" onClick={addItem}>
+          {addButtonLabel}
+        </Button>
+      </div>
     </div>
-    {children}
-  </SpotlightCard>
-);
+  );
+}
 
-// EntryCard with Visibility Toggle
-const EntryCard = ({
+function EntryCard({
   children,
   onDelete,
   onToggle,
   enabled = true,
   className,
-}) => (
-  <div
-    className={cn(
-      "bg-surface/50 rounded-xl p-4 border border-border relative group transition-all duration-300",
-      !enabled && "opacity-60 grayscale-[0.5]",
-      className,
-    )}
-  >
-    <div className="absolute top-3 right-3 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-      {onToggle && (
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggle();
-          }}
-          className={cn(
-            "p-1.5 rounded-lg transition-colors",
-            enabled
-              ? "bg-surface text-text-secondary hover:text-primary hover:bg-surface-elevated"
-              : "bg-surface text-text-muted hover:text-text-secondary hover:bg-surface-elevated",
-          )}
-          title={enabled ? "Hide" : "Show"}
-        >
-          {enabled ? <Eye size={16} /> : <EyeOff size={16} />}
-        </button>
-      )}
-      <button
-        onClick={onDelete}
-        className="p-1.5 rounded-lg bg-error/10 text-error hover:bg-error/20 transition-colors"
-        title="Delete"
-      >
-        <Trash2 size={16} />
-      </button>
-    </div>
-    {children}
-  </div>
-);
-
-// Theme Tab
-const ThemeTab = ({ data, onChange }) => {
-  if (!data) return null;
-
-  const handleChange = (key, value) => {
-    onChange({ ...data, [key]: value });
-    // Live preview
-    document.documentElement.style.setProperty(`--color-${key}`, value);
-  };
-
-  const colors = [
-    { key: "primary", label: "Primary Background" },
-    { key: "secondary", label: "Secondary Background" },
-    { key: "accent", label: "Primary Accent" },
-    { key: "accent-secondary", label: "Secondary Accent (Teal)" },
-    { key: "accent-tertiary", label: "Tertiary Accent (Pink)" },
-    { key: "text-primary", label: "Primary Text" },
-    { key: "text-secondary", label: "Secondary Text" },
-  ];
-
+  ...rest
+}) {
   return (
-    <div className="space-y-6">
-      <SectionCard title="Site Theme">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {colors.map(({ key, label }) => (
-            <div key={key} className="flex items-center gap-4">
-              <input
-                type="color"
-                value={data[key] || "#000000"}
-                onChange={(e) => handleChange(key, e.target.value)}
-                className="w-12 h-12 rounded-lg cursor-pointer border-0 p-0 bg-transparent"
-              />
-              <div className="flex-1">
-                <label className="block text-sm font-medium text-text-primary mb-1">
-                  {label}
-                </label>
-                <Input
-                  value={data[key] || ""}
-                  onChange={(e) => handleChange(key, e.target.value)}
-                  placeholder="#000000"
-                  className="mt-0"
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-      </SectionCard>
-      <div className="bg-surface/50 p-4 rounded-xl border border-border text-sm text-text-secondary">
-        <p>Tip: Changes are previewed live but must be SAVED to persist.</p>
+    <div
+      className={cn(
+        "relative rounded-xl border p-4 transition-all",
+        !enabled && "opacity-65",
+        className,
+      )}
+      style={{
+        backgroundColor: "var(--color-surface-elevated, var(--color-main))",
+        borderColor: "var(--color-border)",
+      }}
+      {...rest}
+    >
+      <div className="mb-3 flex justify-end gap-2">
+        {onToggle && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggle();
+            }}
+            className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border p-1.5 transition"
+            style={{
+              backgroundColor: "var(--color-secondary)",
+              borderColor: "var(--color-border)",
+              color: enabled
+                ? "var(--color-text-primary)"
+                : "var(--color-text-muted)",
+            }}
+            aria-label={enabled ? "Hide entry" : "Show entry"}
+            title={enabled ? "Hide" : "Show"}
+          >
+            {enabled ? <Eye size={16} /> : <EyeOff size={16} />}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onDelete}
+          className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border p-1.5 text-red-500 transition hover:bg-red-500/10"
+          style={{ borderColor: "var(--color-border)" }}
+          aria-label="Delete entry"
+          title="Delete"
+        >
+          <Trash2 size={16} />
+        </button>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function normalizeThemeV3(rawThemeV3) {
+  return {
+    preset: rawThemeV3?.preset || DEFAULT_THEME_V3.preset,
+    light: { ...DEFAULT_THEME_V3.light, ...(rawThemeV3?.light || {}) },
+    dark: { ...DEFAULT_THEME_V3.dark, ...(rawThemeV3?.dark || {}) },
+  };
+}
+
+function ThemeModePreviewCard({ mode, palette }) {
+  const tokens = useMemo(
+    () => computeThemeTokens(palette, mode),
+    [palette, mode],
+  );
+  return (
+    <div
+      data-testid={`theme-preview-${mode}`}
+      className="rounded-xl border p-4 space-y-3"
+      style={{
+        backgroundColor: tokens["--color-main"],
+        borderColor: tokens["--color-border"],
+        color: tokens["--color-text-primary"],
+      }}
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-semibold uppercase tracking-wider">
+          {mode === "light" ? "Light Mode Preview" : "Dark Mode Preview"}
+        </span>
+        <span
+          className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+          style={{
+            backgroundColor: tokens["--color-accent"],
+            color: tokens["--color-on-accent"],
+          }}
+        >
+          10% Accent
+        </span>
+      </div>
+      <div
+        className="rounded-lg border p-3"
+        style={{
+          backgroundColor: tokens["--color-secondary"],
+          borderColor: tokens["--color-border"],
+        }}
+      >
+        <p className="font-semibold text-sm">30% Secondary Card</p>
+        <p
+          className="mt-1 text-xs"
+          style={{ color: tokens["--color-text-secondary"] }}
+        >
+          Readable secondary body text computed from active surface luminance.
+        </p>
+        <span
+          className="mt-2 inline-block text-xs font-semibold underline"
+          style={{ color: tokens["--color-accent"] }}
+        >
+          Sample link text
+        </span>
       </div>
     </div>
   );
-};
-const ProfileTab = ({ data, onChange, onPreview }) => {
-  if (!data) return null;
+}
 
-  const handleChange = (field, value) => {
-    onChange({ ...data, [field]: value });
+const COLOR_ROLES = [
+  { key: "main", label: "Main (60%)" },
+  { key: "secondary", label: "Secondary (30%)" },
+  { key: "accent", label: "Accent (10%)" },
+  { key: "accentSecondary", label: "Accent Secondary (Optional)" },
+  { key: "accentTertiary", label: "Accent Tertiary (Optional)" },
+];
+
+const ThemeTab = ({ data, onChange }) => {
+  const themeV3 = useMemo(() => normalizeThemeV3(data), [data]);
+
+  const lightContrast = useMemo(
+    () => evaluatePaletteContrast(themeV3.light, "light"),
+    [themeV3.light],
+  );
+  const darkContrast = useMemo(
+    () => evaluatePaletteContrast(themeV3.dark, "dark"),
+    [themeV3.dark],
+  );
+
+  const allWarnings = useMemo(
+    () => [
+      ...lightContrast.warnings.map((w) => ({ ...w, modeLabel: "Light" })),
+      ...darkContrast.warnings.map((w) => ({ ...w, modeLabel: "Dark" })),
+    ],
+    [lightContrast.warnings, darkContrast.warnings],
+  );
+
+  const applyPreset = (preset) => {
+    onChange({
+      preset: preset.id,
+      light: { ...preset.light },
+      dark: { ...preset.dark },
+    });
+  };
+
+  const handleColorChange = (mode, key, value) => {
+    onChange({
+      ...themeV3,
+      preset: "custom",
+      [mode]: {
+        ...themeV3[mode],
+        [key]: value,
+      },
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <SectionCard title="Theme Presets (60 / 30 / 10)">
+        <div className="flex flex-wrap gap-2">
+          {Object.values(THEME_PRESETS).map((preset) => {
+            const isSelected = themeV3.preset === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => applyPreset(preset)}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition"
+                style={{
+                  backgroundColor: isSelected
+                    ? "var(--color-accent)"
+                    : "var(--color-main)",
+                  borderColor: isSelected
+                    ? "var(--color-accent)"
+                    : "var(--color-border)",
+                  color: isSelected
+                    ? "var(--color-on-accent)"
+                    : "var(--color-text-primary)",
+                }}
+              >
+                <span
+                  className="inline-block h-3.5 w-3.5 rounded-full border border-black/20"
+                  style={{ backgroundColor: preset.dark.accent }}
+                />
+                <span>{preset.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </SectionCard>
+
+      {allWarnings.length > 0 && (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-500/60 bg-amber-500/10 p-4 text-sm"
+        >
+          <div className="mb-1.5 flex items-center gap-2 font-semibold text-amber-400">
+            <AlertTriangle size={18} />
+            <span>WCAG AA Contrast Warning (minimum 4.5:1 required)</span>
+          </div>
+          <ul className="list-disc space-y-1 pl-5 text-xs">
+            {allWarnings.map((w, idx) => (
+              <li key={`${w.modeLabel}-${w.pair}-${idx}`}>
+                <strong>{w.modeLabel}</strong> {w.pair}: {w.ratio}:1 (requires{" "}
+                {w.required}:1)
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {["light", "dark"].map((mode) => {
+          const modeLabel = mode === "light" ? "Light" : "Dark";
+          const palette = themeV3[mode];
+          return (
+            <SectionCard key={mode} title={`${modeLabel} Mode Colors`}>
+              <div className="space-y-4">
+                {COLOR_ROLES.map(({ key, label }) => {
+                  const rawValue = palette[key] || "";
+                  const pickerValue = /^#[0-9A-Fa-f]{6}$/.test(rawValue)
+                    ? rawValue
+                    : "#000000";
+                  const hexAriaLabel = `${modeLabel} ${label.replace(/\s*\(.*\)/, "")} Hex`;
+                  return (
+                    <div key={key} className="flex items-end gap-3">
+                      <input
+                        type="color"
+                        aria-label={`${modeLabel} ${label} Picker`}
+                        value={pickerValue}
+                        onChange={(e) =>
+                          handleColorChange(mode, key, e.target.value)
+                        }
+                        className="h-11 w-11 shrink-0 cursor-pointer rounded-lg border p-0.5 bg-transparent"
+                        style={{ borderColor: "var(--color-border)" }}
+                      />
+                      <div className="flex-1">
+                        <FieldInput
+                          label={label}
+                          aria-label={hexAriaLabel}
+                          value={rawValue}
+                          onChange={(e) =>
+                            handleColorChange(mode, key, e.target.value)
+                          }
+                          placeholder="#000000"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </SectionCard>
+          );
+        })}
+      </div>
+
+      <SectionCard title="Dual-Mode Live Preview">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <ThemeModePreviewCard mode="light" palette={themeV3.light} />
+          <ThemeModePreviewCard mode="dark" palette={themeV3.dark} />
+        </div>
+      </SectionCard>
+    </div>
+  );
+};
+
+const ProfileTab = ({
+  profile,
+  about,
+  links,
+  onProfileChange,
+  onAboutChange,
+  onLinksChange,
+  onPreview,
+  onFileSelect,
+}) => {
+  const safeProfile = profile || {};
+  const safeAbout = about || {
+    summary: safeProfile.summary || "",
+    languages: [],
+    professional_skills: [],
+  };
+  const safeLinks = links || { website_1: "", website_2: "" };
+
+  const handleProfileField = (field, value) => {
+    onProfileChange({ ...safeProfile, [field]: value });
+  };
+
+  const handleAboutField = (field, value) => {
+    onAboutChange({ ...safeAbout, [field]: value });
+  };
+
+  const handleLinksField = (field, value) => {
+    onLinksChange({ ...safeLinks, [field]: value });
   };
 
   return (
     <div className="space-y-6">
       <SectionCard title="Profile Image">
         <ImageUploader
-          value={data.avatar}
-          onChange={(url) => handleChange("avatar", url)}
-          onFileSelect={onPreview} // passing onFileSelect logic via props
-          onPreview={
-            onPreview && typeof onPreview === "function" ? onPreview : undefined
-          }
+          value={safeProfile.avatar || ""}
+          onChange={(url) => handleProfileField("avatar", url)}
+          onFileSelect={onFileSelect}
+          onPreview={onPreview}
           label="Avatar"
+          ariaLabel="Avatar upload"
         />
       </SectionCard>
 
       <SectionCard title="Personal Information">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Input
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <FieldInput
             label="Full Name"
-            value={data.name || ""}
-            onChange={(e) => handleChange("name", e.target.value)}
+            value={safeProfile.name || ""}
+            onChange={(e) => handleProfileField("name", e.target.value)}
           />
-          <Input
+          <FieldInput
             label="Title"
-            value={data.title || ""}
-            onChange={(e) => handleChange("title", e.target.value)}
-            placeholder="e.g., Full Stack Developer"
+            value={safeProfile.title || ""}
+            onChange={(e) => handleProfileField("title", e.target.value)}
           />
-          <Input
+          <div className="md:col-span-2">
+            <FieldInput
+              label="Tagline"
+              maxLength={160}
+              value={safeProfile.tagline || ""}
+              onChange={(e) => handleProfileField("tagline", e.target.value)}
+              placeholder="I build MERN apps and AI-assisted tools."
+            />
+          </div>
+          <FieldInput
             label="Email"
             type="email"
-            value={data.email || ""}
-            onChange={(e) => handleChange("email", e.target.value)}
+            value={safeProfile.email || ""}
+            onChange={(e) => handleProfileField("email", e.target.value)}
           />
-          <Input
+          <FieldInput
+            label="Phone (mobile tap-to-call only)"
+            type="tel"
+            value={safeProfile.phone || ""}
+            onChange={(e) => handleProfileField("phone", e.target.value)}
+            placeholder="+91 9876543210"
+          />
+          <FieldInput
             label="Location"
-            value={data.location || ""}
-            onChange={(e) => handleChange("location", e.target.value)}
+            value={safeProfile.location || ""}
+            onChange={(e) => handleProfileField("location", e.target.value)}
           />
         </div>
       </SectionCard>
 
-      <SectionCard title="Professional Summary">
-        <Textarea
-          value={data.summary || ""}
-          onChange={(e) => handleChange("summary", e.target.value)}
-          rows={4}
-          maxLength={500}
-          placeholder="Write a compelling summary about yourself..."
-        />
+      <SectionCard title="About Section">
+        <div className="space-y-5">
+          <FieldTextarea
+            label="About Summary"
+            maxLength={2000}
+            value={safeAbout.summary ?? safeProfile.summary ?? ""}
+            onChange={(e) => handleAboutField("summary", e.target.value)}
+            rows={4}
+          />
+          <div>
+            <p
+              className="mb-2 text-sm font-medium"
+              style={{ color: "var(--color-text-secondary)" }}
+            >
+              Languages
+            </p>
+            <TagArrayEditor
+              items={safeAbout.languages || []}
+              onChange={(next) => handleAboutField("languages", next)}
+              inputAriaLabel="Add language"
+              addButtonLabel="Add language"
+              placeholder="e.g., English, Tamil..."
+              removePrefix="Remove language"
+            />
+          </div>
+          <div>
+            <p
+              className="mb-2 text-sm font-medium"
+              style={{ color: "var(--color-text-secondary)" }}
+            >
+              Professional Skills
+            </p>
+            <TagArrayEditor
+              items={safeAbout.professional_skills || []}
+              onChange={(next) => handleAboutField("professional_skills", next)}
+              inputAriaLabel="Add professional skill"
+              addButtonLabel="Add professional skill"
+              placeholder="e.g., System Design, Mentorship..."
+              removePrefix="Remove skill"
+            />
+          </div>
+        </div>
       </SectionCard>
 
-      <SectionCard title="Social Links">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Input
+      <SectionCard title="Social & Live Site Links">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <FieldInput
             label="GitHub"
-            value={data.github || ""}
-            onChange={(e) => handleChange("github", e.target.value)}
+            value={safeProfile.github || ""}
+            onChange={(e) => handleProfileField("github", e.target.value)}
             placeholder="https://github.com/username"
           />
-          <Input
+          <FieldInput
             label="LinkedIn"
-            value={data.linkedin || ""}
-            onChange={(e) => handleChange("linkedin", e.target.value)}
+            value={safeProfile.linkedin || ""}
+            onChange={(e) => handleProfileField("linkedin", e.target.value)}
             placeholder="https://linkedin.com/in/username"
           />
-          <Input
+          <FieldInput
             label="Twitter"
-            value={data.twitter || ""}
-            onChange={(e) => handleChange("twitter", e.target.value)}
+            value={safeProfile.twitter || ""}
+            onChange={(e) => handleProfileField("twitter", e.target.value)}
             placeholder="https://twitter.com/username"
           />
-          <Input
+          <FieldInput
             label="Website"
-            value={data.website || ""}
-            onChange={(e) => handleChange("website", e.target.value)}
+            value={safeProfile.website || ""}
+            onChange={(e) => handleProfileField("website", e.target.value)}
             placeholder="https://yourwebsite.com"
           />
-          <Input
-            label="Other Portfolio URL"
-            value={data.other_portfolio || ""}
-            onChange={(e) => handleChange("other_portfolio", e.target.value)}
-            placeholder="https://v1.portfolio.com"
+          <FieldInput
+            label="Website 1 (Footer Live Sites)"
+            value={safeLinks.website_1 || ""}
+            onChange={(e) => handleLinksField("website_1", e.target.value)}
+            placeholder="https://..."
+          />
+          <FieldInput
+            label="Website 2 (Footer Live Sites)"
+            value={safeLinks.website_2 || ""}
+            onChange={(e) => handleLinksField("website_2", e.target.value)}
+            placeholder="https://..."
           />
         </div>
       </SectionCard>
@@ -333,22 +820,18 @@ const ProfileTab = ({ data, onChange, onPreview }) => {
   );
 };
 
-// Skills Tab
 const SkillsTab = ({ data, onChange }) => {
-  const [newSkill, setNewSkill] = useState("");
+  const [newSkillByCategory, setNewSkillByCategory] = useState({});
   const [newCategory, setNewCategory] = useState("");
 
   const addSkill = (category) => {
-    if (!newSkill.trim()) return;
+    const val = (newSkillByCategory[category] || "").trim();
+    if (!val) return;
     const updated = { ...data };
     if (!updated[category]) updated[category] = [];
-    // Store as object { name, enabled }
-    updated[category] = [
-      ...updated[category],
-      { name: newSkill.trim(), enabled: true },
-    ];
+    updated[category] = [...updated[category], { name: val, enabled: true }];
     onChange(updated);
-    setNewSkill("");
+    setNewSkillByCategory((prev) => ({ ...prev, [category]: "" }));
   };
 
   const removeSkill = (category, index) => {
@@ -361,107 +844,119 @@ const SkillsTab = ({ data, onChange }) => {
   const toggleSkill = (category, index) => {
     const updated = { ...data };
     const skill = updated[category][index];
-    // Handle both legacy strings and new objects
-    if (typeof skill === "string") {
-      updated[category][index] = { name: skill, enabled: false };
-    } else {
-      updated[category][index] = { ...skill, enabled: !skill.enabled };
-    }
+    updated[category][index] =
+      typeof skill === "string"
+        ? { name: skill, enabled: false }
+        : { ...skill, enabled: !skill.enabled };
     onChange(updated);
   };
 
   const addCategory = () => {
-    if (!newCategory.trim()) return;
     const categoryKey = newCategory.toLowerCase().trim();
-    if (data[categoryKey]) {
+    if (!categoryKey) return;
+    if (data?.[categoryKey]) {
       toast.error("Category already exists");
       return;
     }
-    onChange({ ...data, [categoryKey]: [] });
+    onChange({ ...(data || {}), [categoryKey]: [] });
     setNewCategory("");
     toast.success("Category added");
   };
 
   return (
     <div className="space-y-6">
-      {/* Add Category */}
       <SectionCard title="Add Category">
         <div className="flex gap-3">
-          <Input
+          <FieldInput
+            aria-label="New skill category"
             value={newCategory}
             onChange={(e) => setNewCategory(e.target.value)}
-            placeholder="e.g., Tools, Languages..."
+            placeholder="e.g., tools, ai engineering..."
             className="flex-1"
             onKeyDown={(e) => e.key === "Enter" && addCategory()}
           />
-          <Button onClick={addCategory}>
+          <Button type="button" onClick={addCategory}>
             <Plus size={18} />
             Add
           </Button>
         </div>
       </SectionCard>
 
-      {/* Skill Categories */}
       {Object.entries(data || {}).map(([category, skills]) => (
         <SectionCard
           key={category}
           title={<span className="capitalize">{category} Skills</span>}
         >
-          {/* Current Skills */}
-          <div className="flex flex-wrap gap-2 mb-4">
+          <div className="mb-4 flex flex-wrap gap-2">
             {skills.map((skillItem, index) => {
               const name =
                 typeof skillItem === "string" ? skillItem : skillItem.name;
               const enabled =
-                typeof skillItem === "string" ? true : skillItem.enabled;
+                typeof skillItem === "string" ? true : skillItem.enabled !== false;
 
               return (
                 <Badge
-                  key={index}
+                  key={`${name}-${index}`}
                   variant={enabled ? "accent" : "outline"}
                   className={cn(
                     "flex items-center gap-2 pr-2 transition-all",
-                    !enabled && "opacity-60 bg-surface border-dashed",
+                    !enabled && "opacity-60 border-dashed",
                   )}
                 >
-                  {name}
-                  <div className="flex items-center gap-1 ml-1 border-l border-white/10 pl-2">
-                    <button
-                      onClick={() => toggleSkill(category, index)}
-                      className={cn(
-                        "hover:bg-white/10 rounded p-0.5 transition-colors",
-                        enabled ? "text-white/70" : "text-text-muted",
-                      )}
-                      title={enabled ? "Disable" : "Enable"}
-                    >
-                      {enabled ? <Eye size={12} /> : <EyeOff size={12} />}
-                    </button>
-                    <button
-                      onClick={() => removeSkill(category, index)}
-                      className="text-error/70 hover:text-error hover:bg-error/10 rounded p-0.5 transition-colors"
-                      title="Remove"
-                    >
-                      <X size={12} />
-                    </button>
-                  </div>
+                  <span>{name}</span>
+                  <button
+                    type="button"
+                    onClick={() => toggleSkill(category, index)}
+                    aria-label={enabled ? `Disable ${name}` : `Enable ${name}`}
+                    className="rounded p-0.5 hover:opacity-80"
+                  >
+                    {enabled ? <Eye size={12} /> : <EyeOff size={12} />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeSkill(category, index)}
+                    aria-label={`Remove ${name}`}
+                    className="rounded p-0.5 text-red-400 hover:bg-red-500/10"
+                  >
+                    <X size={12} />
+                  </button>
                 </Badge>
               );
             })}
             {skills.length === 0 && (
-              <p className="text-text-muted text-sm">No skills added yet</p>
+              <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
+                No skills added yet
+              </p>
             )}
           </div>
 
-          {/* Add Skill */}
           <div className="flex gap-3">
-            <Input
-              value={newSkill}
-              onChange={(e) => setNewSkill(e.target.value)}
+            <input
+              type="text"
+              aria-label={`Add ${category} skill`}
+              value={newSkillByCategory[category] || ""}
+              onChange={(e) =>
+                setNewSkillByCategory((prev) => ({
+                  ...prev,
+                  [category]: e.target.value,
+                }))
+              }
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addSkill(category);
+                }
+              }}
               placeholder={`Add ${category} skill...`}
-              className="flex-1"
-              onKeyDown={(e) => e.key === "Enter" && addSkill(category)}
+              className={cn(FIELD_INPUT_CLASS, "flex-1")}
+              style={FIELD_STYLE}
             />
-            <Button variant="outline" onClick={() => addSkill(category)}>
+            <Button
+              type="button"
+              variant="outline"
+              aria-label={`Add skill to ${category}`}
+              onClick={() => addSkill(category)}
+            >
               <Plus size={18} />
             </Button>
           </div>
@@ -471,11 +966,12 @@ const SkillsTab = ({ data, onChange }) => {
   );
 };
 
-// Experience Tab
 const ExperienceTab = ({ data, onChange }) => {
+  const entries = data || [];
+
   const addEntry = () => {
     onChange([
-      ...(data || []),
+      ...entries,
       {
         id: generateId(),
         role: "",
@@ -483,460 +979,526 @@ const ExperienceTab = ({ data, onChange }) => {
         location: "",
         period: "",
         description: "",
-        technologies: "",
+        technologies: [],
+        enabled: true,
       },
     ]);
   };
 
   const updateEntry = (index, field, value) => {
-    const updated = [...data];
+    const updated = [...entries];
     updated[index] = { ...updated[index], [field]: value };
-    onChange(updated);
-  };
-
-  const removeEntry = (index) => {
-    onChange(data.filter((_, i) => i !== index));
-  };
-
-  const toggleEntry = (index) => {
-    const updated = [...data];
-    updated[index] = {
-      ...updated[index],
-      enabled: updated[index].enabled === false ? true : false,
-    };
     onChange(updated);
   };
 
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
-        <Button onClick={addEntry}>
+        <Button type="button" onClick={addEntry}>
           <Plus size={18} />
           Add Experience
         </Button>
       </div>
 
-      {(data || []).map((exp, index) => (
-        <EntryCard
-          key={exp.id || index}
-          onDelete={() => removeEntry(index)}
-          onToggle={() => toggleEntry(index)}
-          enabled={exp.enabled !== false}
-        >
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input
-              label="Role/Title"
-              value={exp.role}
-              onChange={(e) => updateEntry(index, "role", e.target.value)}
-            />
-            <Input
-              label="Company"
-              value={exp.company}
-              onChange={(e) => updateEntry(index, "company", e.target.value)}
-            />
-            <Input
-              label="Location"
-              value={exp.location}
-              onChange={(e) => updateEntry(index, "location", e.target.value)}
-            />
-            <Input
-              label="Period"
-              value={exp.period}
-              onChange={(e) => updateEntry(index, "period", e.target.value)}
-              placeholder="e.g., Jan 2022 - Present"
-            />
-          </div>
-          <div className="mt-4">
-            <Textarea
-              label="Description"
-              value={exp.description}
-              onChange={(e) =>
-                updateEntry(index, "description", e.target.value)
-              }
-              placeholder="Description (separate points with new lines)"
-              rows={5}
-            />
-          </div>
-          <div className="mt-4">
-            <Input
-              label="Technologies (comma separated)"
-              value={exp.technologies}
-              onChange={(e) =>
-                updateEntry(index, "technologies", e.target.value)
-              }
-              placeholder="React, Node.js, MongoDB..."
-            />
-          </div>
-        </EntryCard>
-      ))}
+      {entries.map((exp, index) => {
+        const techs = Array.isArray(exp.technologies)
+          ? exp.technologies
+          : String(exp.technologies || "")
+              .split(",")
+              .map((t) => t.trim())
+              .filter(Boolean);
 
-      {(!data || data.length === 0) && (
-        <div className="text-center py-12 text-text-muted">
-          <Briefcase size={48} className="mx-auto mb-4 opacity-50" />
-          <p>No experience entries yet</p>
-          <Button variant="outline" className="mt-4" onClick={addEntry}>
-            Add Your First Experience
-          </Button>
-        </div>
-      )}
+        return (
+          <EntryCard
+            key={exp.id || index}
+            onDelete={() => onChange(entries.filter((_, i) => i !== index))}
+            onToggle={() =>
+              updateEntry(index, "enabled", exp.enabled === false)
+            }
+            enabled={exp.enabled !== false}
+          >
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <FieldInput
+                label="Role / Title"
+                value={exp.role || ""}
+                onChange={(e) => updateEntry(index, "role", e.target.value)}
+              />
+              <FieldInput
+                label="Company"
+                value={exp.company || ""}
+                onChange={(e) => updateEntry(index, "company", e.target.value)}
+              />
+              <FieldInput
+                label="Location"
+                value={exp.location || ""}
+                onChange={(e) => updateEntry(index, "location", e.target.value)}
+              />
+              <FieldInput
+                label="Period"
+                value={exp.period || ""}
+                onChange={(e) => updateEntry(index, "period", e.target.value)}
+                placeholder="e.g., March 2024 - Present"
+              />
+            </div>
+            <div className="mt-4">
+              <FieldTextarea
+                label="Description"
+                value={exp.description || ""}
+                onChange={(e) =>
+                  updateEntry(index, "description", e.target.value)
+                }
+                rows={4}
+              />
+            </div>
+            <div className="mt-4">
+              <p
+                className="mb-2 text-sm font-medium"
+                style={{ color: "var(--color-text-secondary)" }}
+              >
+                Technologies
+              </p>
+              <TagArrayEditor
+                items={techs}
+                onChange={(next) => updateEntry(index, "technologies", next)}
+                inputAriaLabel={`Add experience technology ${index + 1}`}
+                addButtonLabel="Add technology"
+                placeholder="React, Node.js..."
+              />
+            </div>
+          </EntryCard>
+        );
+      })}
     </div>
   );
 };
 
-// Projects Tab
+function reindexProjects(list) {
+  return list.map((proj, idx) => ({ ...proj, sortOrder: idx }));
+}
+
 const ProjectsTab = ({ data, onChange, onPreview, onFileSelect }) => {
+  const projects = data || [];
+  const [dragIndex, setDragIndex] = useState(null);
+  const [featuredLimitError, setFeaturedLimitError] = useState("");
+
+  const featuredCount = projects.filter((p) => p.featured === true).length;
+
   const addEntry = () => {
-    onChange([
-      ...(data || []),
+    const next = [
+      ...projects,
       {
         id: generateId(),
         name: "",
+        summary: "",
         description: "",
-        technologies: "",
+        technologies: [],
+        period: "",
         images: [],
         demoUrl: "",
         github: "",
+        featured: false,
+        sortOrder: projects.length,
+        enabled: true,
       },
-    ]);
+    ];
+    onChange(reindexProjects(next));
   };
 
   const updateEntry = (index, field, value) => {
-    const updated = [...data];
+    const updated = [...projects];
     updated[index] = { ...updated[index], [field]: value };
     onChange(updated);
   };
 
-  const removeEntry = (index) => {
-    onChange(data.filter((_, i) => i !== index));
+  const toggleFeatured = (index) => {
+    const target = projects[index];
+    if (!target) return;
+    if (!target.featured && featuredCount >= MAX_FEATURED_PROJECTS) {
+      const msg = "At most 3 projects may be featured.";
+      setFeaturedLimitError(msg);
+      toast.error(msg);
+      return;
+    }
+    setFeaturedLimitError("");
+    updateEntry(index, "featured", !target.featured);
+  };
+
+  const reorderProjects = (fromIdx, toIdx) => {
+    if (
+      fromIdx === null ||
+      toIdx === null ||
+      fromIdx === toIdx ||
+      fromIdx < 0 ||
+      toIdx < 0 ||
+      fromIdx >= projects.length ||
+      toIdx >= projects.length
+    ) {
+      return;
+    }
+    const next = [...projects];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    onChange(reindexProjects(next));
   };
 
   const addImage = (index, files) => {
-    // Handle both single file and FileList/Array
     const fileList = files instanceof FileList ? Array.from(files) : [files];
     const objectUrls = fileList.map((file) => URL.createObjectURL(file));
 
-    const updated = [...data];
-    updated[index].images = [...(updated[index].images || []), ...objectUrls];
+    const updated = [...projects];
+    updated[index] = {
+      ...updated[index],
+      images: [...(updated[index].images || []), ...objectUrls],
+    };
     onChange(updated);
 
     if (onFileSelect) {
-      fileList.forEach((file, i) => {
-        onFileSelect(file, objectUrls[i]);
-      });
+      fileList.forEach((file, i) => onFileSelect(file, objectUrls[i]));
     }
-  };
-
-  const removeImage = (projectIndex, imageIndex) => {
-    const updated = [...data];
-    updated[projectIndex].images = updated[projectIndex].images.filter(
-      (_, i) => i !== imageIndex,
-    );
-    onChange(updated);
   };
 
   const handleMoveImage = (projectIndex, imageIndex, direction) => {
-    const project = data[projectIndex];
-    const images = [...(project.images || [])];
-
-    if (direction === "left" && imageIndex > 0) {
-      [images[imageIndex], images[imageIndex - 1]] = [
-        images[imageIndex - 1],
-        images[imageIndex],
-      ];
-    } else if (direction === "right" && imageIndex < images.length - 1) {
-      [images[imageIndex], images[imageIndex + 1]] = [
-        images[imageIndex + 1],
-        images[imageIndex],
-      ];
-    }
-
+    const images = [...(projects[projectIndex]?.images || [])];
+    const targetIdx = direction === "left" ? imageIndex - 1 : imageIndex + 1;
+    if (targetIdx < 0 || targetIdx >= images.length) return;
+    [images[imageIndex], images[targetIdx]] = [images[targetIdx], images[imageIndex]];
     updateEntry(projectIndex, "images", images);
-  };
-
-  const toggleEntry = (index) => {
-    const updated = [...data];
-    updated[index] = {
-      ...updated[index],
-      enabled: updated[index].enabled === false ? true : false,
-    };
-    onChange(updated);
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-end">
-        <Button onClick={addEntry}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+          Featured postcards: <strong>{featuredCount}</strong> /{" "}
+          {MAX_FEATURED_PROJECTS}. Drag cards or use arrows to set sort order.
+        </p>
+        <Button type="button" onClick={addEntry}>
           <Plus size={18} />
           Add Project
         </Button>
       </div>
 
-      {(data || []).map((project, index) => (
-        <EntryCard
-          key={project.id || index}
-          onDelete={() => removeEntry(index)}
-          onToggle={() => toggleEntry(index)}
-          enabled={project.enabled !== false}
+      {featuredLimitError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-500/50 bg-red-500/10 p-3 text-sm text-red-400"
         >
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input
-              label="Project Name"
-              value={project.name}
-              onChange={(e) => updateEntry(index, "name", e.target.value)}
-            />
-            <Input
-              label="Technologies"
-              value={project.technologies}
-              onChange={(e) =>
-                updateEntry(index, "technologies", e.target.value)
-              }
-              placeholder="React, Firebase..."
-            />
-            <Input
-              label="Live URL"
-              value={project.demoUrl}
-              onChange={(e) => updateEntry(index, "demoUrl", e.target.value)}
-            />
-            <Input
-              label="GitHub URL"
-              value={project.github}
-              onChange={(e) => updateEntry(index, "github", e.target.value)}
-            />
-          </div>
-          <div className="mt-4">
-            <Textarea
-              label="Description"
-              value={project.description}
-              onChange={(e) =>
-                updateEntry(index, "description", e.target.value)
-              }
-              rows={3}
-            />
-          </div>
+          {featuredLimitError}
+        </div>
+      )}
 
-          {/* Project Images */}
-          <label className="block text-sm font-medium text-text-secondary mb-3">
-            Project Images
-          </label>
-          <div className="w-full max-w-[85vw] md:max-w-full">
-            <div className="flex bg-black/20 p-3 rounded-xl overflow-x-auto gap-3 pb-6 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent w-full">
-              {(project.images || []).map((img, imgIndex) => (
-                <div
-                  key={img}
-                  className="relative group shrink-0 w-32 h-32 md:w-36 md:h-36"
+      {projects.map((project, index) => {
+        const techs = Array.isArray(project.technologies)
+          ? project.technologies
+          : String(project.technologies || "")
+              .split(",")
+              .map((t) => t.trim())
+              .filter(Boolean);
+        const displayName = project.name || `Project ${index + 1}`;
+
+        return (
+          <EntryCard
+            key={project.id || index}
+            data-testid={`project-card-${project.id || index}`}
+            draggable
+            onDragStart={(e) => {
+              setDragIndex(index);
+              if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", String(index));
+              }
+            }}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              reorderProjects(dragIndex, index);
+              setDragIndex(null);
+            }}
+            onDelete={() =>
+              onChange(reindexProjects(projects.filter((_, i) => i !== index)))
+            }
+            onToggle={() =>
+              updateEntry(index, "enabled", project.enabled === false)
+            }
+            enabled={project.enabled !== false}
+          >
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b pb-3" style={{ borderColor: "var(--color-border)" }}>
+              <div className="flex items-center gap-2">
+                <GripVertical size={18} style={{ color: "var(--color-text-muted)" }} />
+                <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--color-text-muted)" }}>
+                  Order #{index + 1}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Move ${displayName} up`}
+                  disabled={index === 0}
+                  onClick={() => reorderProjects(index, index - 1)}
+                  className="rounded-lg border p-1.5 disabled:opacity-35"
+                  style={{ borderColor: "var(--color-border)" }}
                 >
-                  <div
-                    className="relative w-full h-full rounded-lg overflow-hidden border border-white/10 bg-black/40 cursor-pointer"
-                    onClick={() => onPreview && onPreview(img)}
-                  >
+                  <ArrowUp size={14} />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Move ${displayName} down`}
+                  disabled={index === projects.length - 1}
+                  onClick={() => reorderProjects(index, index + 1)}
+                  className="rounded-lg border p-1.5 disabled:opacity-35"
+                  style={{ borderColor: "var(--color-border)" }}
+                >
+                  <ArrowDown size={14} />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium">Featured</span>
+                <ToggleSwitch
+                  label={`Feature ${displayName}`}
+                  checked={Boolean(project.featured)}
+                  onToggle={() => toggleFeatured(index)}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <FieldInput
+                label="Project Name"
+                value={project.name || ""}
+                onChange={(e) => updateEntry(index, "name", e.target.value)}
+              />
+              <FieldInput
+                label="Period"
+                value={project.period || ""}
+                onChange={(e) => updateEntry(index, "period", e.target.value)}
+                placeholder="e.g., 2025"
+              />
+              <FieldInput
+                label="Live URL"
+                value={project.demoUrl || ""}
+                onChange={(e) => updateEntry(index, "demoUrl", e.target.value)}
+              />
+              <FieldInput
+                label="GitHub URL"
+                value={project.github || ""}
+                onChange={(e) => updateEntry(index, "github", e.target.value)}
+              />
+            </div>
+
+            <div className="mt-4">
+              <FieldTextarea
+                label="Postcard Summary"
+                maxLength={160}
+                value={project.summary || ""}
+                onChange={(e) => updateEntry(index, "summary", e.target.value)}
+                rows={2}
+              />
+            </div>
+
+            <div className="mt-4">
+              <FieldTextarea
+                label="Description"
+                value={project.description || ""}
+                onChange={(e) =>
+                  updateEntry(index, "description", e.target.value)
+                }
+                rows={3}
+              />
+            </div>
+
+            <div className="mt-4">
+              <p
+                className="mb-2 text-sm font-medium"
+                style={{ color: "var(--color-text-secondary)" }}
+              >
+                Technologies
+              </p>
+              <TagArrayEditor
+                items={techs}
+                onChange={(next) => updateEntry(index, "technologies", next)}
+                inputAriaLabel="Add project technology"
+                addButtonLabel="Add technology"
+                placeholder="React, MongoDB..."
+              />
+            </div>
+
+            <div className="mt-4">
+              <p
+                className="mb-2 text-sm font-medium"
+                style={{ color: "var(--color-text-secondary)" }}
+              >
+                Project Images
+              </p>
+              <div className="flex gap-3 overflow-x-auto rounded-xl border p-3" style={{ borderColor: "var(--color-border)" }}>
+                {(project.images || []).map((img, imgIndex) => (
+                  <div key={`${img}-${imgIndex}`} className="relative h-28 w-28 shrink-0">
                     <img
                       src={img}
                       alt=""
-                      className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity"
+                      className="h-full w-full cursor-pointer rounded-lg object-cover"
+                      onClick={() => onPreview && onPreview(img)}
                     />
-
-                    {/* Controls Overlay - Glassmorphic Bottom Bar */}
-                    <div className="absolute inset-x-0 bottom-0 p-1.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-200">
-                      <div className="flex items-center justify-between gap-1 bg-black/60 backdrop-blur-md rounded-lg p-1 border border-white/10">
-                        {/* Move Left */}
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleMoveImage(index, imgIndex, "left");
-                          }}
-                          disabled={imgIndex === 0}
-                          className="p-1.5 rounded-md text-white/70 hover:text-white hover:bg-white/10 disabled:opacity-20 transition-colors"
-                          title="Move Left"
-                        >
-                          <ChevronLeft size={14} />
-                        </button>
-
-                        {/* Delete */}
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            removeImage(index, imgIndex);
-                          }}
-                          className="p-1.5 rounded-md text-red-400 hover:text-red-300 hover:bg-red-500/20 transition-colors"
-                          title="Remove"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-
-                        {/* Move Right */}
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleMoveImage(index, imgIndex, "right");
-                          }}
-                          disabled={
-                            imgIndex === (project.images?.length || 0) - 1
-                          }
-                          className="p-1.5 rounded-md text-white/70 hover:text-white hover:bg-white/10 disabled:opacity-20 transition-colors"
-                          title="Move Right"
-                        >
-                          <ChevronRight size={14} />
-                        </button>
-                      </div>
+                    <div className="absolute inset-x-1 bottom-1 flex items-center justify-between rounded bg-black/70 p-1">
+                      <button
+                        type="button"
+                        aria-label="Move image left"
+                        disabled={imgIndex === 0}
+                        onClick={() => handleMoveImage(index, imgIndex, "left")}
+                        className="p-0.5 text-white disabled:opacity-30"
+                      >
+                        <ChevronLeft size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Remove image"
+                        onClick={() =>
+                          updateEntry(
+                            index,
+                            "images",
+                            project.images.filter((_, i) => i !== imgIndex),
+                          )
+                        }
+                        className="p-0.5 text-red-400"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Move image right"
+                        disabled={imgIndex === (project.images?.length || 0) - 1}
+                        onClick={() => handleMoveImage(index, imgIndex, "right")}
+                        className="p-0.5 text-white disabled:opacity-30"
+                      >
+                        <ChevronRight size={14} />
+                      </button>
                     </div>
                   </div>
-                  {/* Index Badge */}
-                  <div className="absolute -top-2 -left-2 w-5 h-5 rounded-full bg-surface-elevated border border-border text-[9px] font-bold flex items-center justify-center text-text-secondary shadow-sm z-20">
-                    {imgIndex + 1}
-                  </div>
-                </div>
-              ))}
-
-              {/* Modern Add Button */}
-              <label className="w-32 h-32 md:w-36 md:h-36 relative group cursor-pointer shrink-0">
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="hidden"
-                  onChange={(e) =>
-                    e.target.files?.length && addImage(index, e.target.files)
-                  }
-                />
-                <div className="absolute inset-0 rounded-lg border-2 border-dashed border-white/10 bg-white/[0.02] group-hover:bg-white/[0.05] group-hover:border-accent/40 transition-all duration-300 flex flex-col items-center justify-center gap-2 text-text-muted group-hover:text-accent">
-                  <div className="p-2 rounded-full bg-white/5 group-hover:bg-accent/10 transition-colors">
-                    <Plus size={20} />
-                  </div>
-                  <span className="text-[10px] uppercase tracking-wider font-medium">
-                    Add Image
-                  </span>
-                </div>
-              </label>
+                ))}
+                <label className="flex h-28 w-28 shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed text-xs" style={{ borderColor: "var(--color-border)" }}>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/avif"
+                    multiple
+                    className="sr-only"
+                    onChange={(e) =>
+                      e.target.files?.length && addImage(index, e.target.files)
+                    }
+                  />
+                  <Plus size={18} />
+                  <span className="mt-1">Add Image</span>
+                </label>
+              </div>
             </div>
-          </div>
-        </EntryCard>
-      ))}
-
-      {(!data || data.length === 0) && (
-        <div className="text-center py-12 text-text-muted">
-          <FolderKanban size={48} className="mx-auto mb-4 opacity-50" />
-          <p>No projects yet</p>
-          <Button variant="outline" className="mt-4" onClick={addEntry}>
-            Add Your First Project
-          </Button>
-        </div>
-      )}
+          </EntryCard>
+        );
+      })}
     </div>
   );
 };
 
-// Education Tab
 const EducationTab = ({ data, onChange, onPreview, onFileSelect }) => {
+  const entries = data || [];
+
   const addEntry = () => {
     onChange([
-      ...(data || []),
+      ...entries,
       {
         id: generateId(),
         degree: "",
         institution: "",
+        location: "",
         period: "",
+        grade: "",
         description: "",
         logo: "",
+        enabled: true,
       },
     ]);
   };
 
   const updateEntry = (index, field, value) => {
-    const updated = [...data];
+    const updated = [...entries];
     updated[index] = { ...updated[index], [field]: value };
-    onChange(updated);
-  };
-
-  const removeEntry = (index) => {
-    onChange(data.filter((_, i) => i !== index));
-  };
-
-  const toggleEntry = (index) => {
-    const updated = [...data];
-    updated[index] = {
-      ...updated[index],
-      enabled: updated[index].enabled === false ? true : false,
-    };
     onChange(updated);
   };
 
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
-        <Button onClick={addEntry}>
+        <Button type="button" onClick={addEntry}>
           <Plus size={18} />
           Add Education
         </Button>
       </div>
 
-      {(data || []).map((edu, index) => (
+      {entries.map((edu, index) => (
         <EntryCard
           key={edu.id || index}
-          onDelete={() => removeEntry(index)}
-          onToggle={() => toggleEntry(index)}
+          onDelete={() => onChange(entries.filter((_, i) => i !== index))}
+          onToggle={() =>
+            updateEntry(index, "enabled", edu.enabled === false)
+          }
           enabled={edu.enabled !== false}
         >
-          <div className="flex gap-4 mb-4">
+          <div className="mb-4">
             <ImageUploader
-              value={edu.logo}
+              value={edu.logo || ""}
               onChange={(url) => updateEntry(index, "logo", url)}
               onFileSelect={onFileSelect}
               onPreview={onPreview}
               label="Logo"
             />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <FieldInput
               label="Degree"
-              value={edu.degree}
+              value={edu.degree || ""}
               onChange={(e) => updateEntry(index, "degree", e.target.value)}
             />
-            <Input
+            <FieldInput
               label="Institution"
-              value={edu.institution}
+              value={edu.institution || ""}
               onChange={(e) =>
                 updateEntry(index, "institution", e.target.value)
               }
             />
-            <Input
+            <FieldInput
+              label="Location"
+              value={edu.location || ""}
+              onChange={(e) => updateEntry(index, "location", e.target.value)}
+            />
+            <FieldInput
               label="Period"
-              value={edu.period}
+              value={edu.period || ""}
               onChange={(e) => updateEntry(index, "period", e.target.value)}
-              placeholder="e.g., 2018 - 2022"
+            />
+            <FieldInput
+              label="Grade"
+              value={edu.grade || ""}
+              onChange={(e) => updateEntry(index, "grade", e.target.value)}
             />
           </div>
           <div className="mt-4">
-            <Textarea
+            <FieldTextarea
               label="Description (optional)"
-              value={edu.description}
+              value={edu.description || ""}
               onChange={(e) =>
                 updateEntry(index, "description", e.target.value)
               }
-              placeholder="Description (separate points with new lines)"
-              rows={4}
+              rows={3}
             />
           </div>
         </EntryCard>
       ))}
-
-      {(!data || data.length === 0) && (
-        <div className="text-center py-12 text-text-muted">
-          <GraduationCap size={48} className="mx-auto mb-4 opacity-50" />
-          <p>No education entries yet</p>
-          <Button variant="outline" className="mt-4" onClick={addEntry}>
-            Add Your Education
-          </Button>
-        </div>
-      )}
     </div>
   );
 };
 
-// Achievements Tab
 const AchievementsTab = ({ data, onChange, onPreview, onFileSelect }) => {
+  const entries = data || [];
+
   const addEntry = () => {
     onChange([
-      ...(data || []),
+      ...entries,
       {
         id: generateId(),
         name: "",
@@ -945,174 +1507,190 @@ const AchievementsTab = ({ data, onChange, onPreview, onFileSelect }) => {
         description: "",
         image: "",
         link: "",
+        type: "certification",
+        enabled: true,
       },
     ]);
   };
 
   const updateEntry = (index, field, value) => {
-    const updated = [...data];
+    const updated = [...entries];
     updated[index] = { ...updated[index], [field]: value };
-    onChange(updated);
-  };
-
-  const removeEntry = (index) => {
-    onChange(data.filter((_, i) => i !== index));
-  };
-
-  const toggleEntry = (index) => {
-    const updated = [...data];
-    updated[index] = {
-      ...updated[index],
-      enabled: updated[index].enabled === false ? true : false,
-    };
     onChange(updated);
   };
 
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
-        <Button onClick={addEntry}>
+        <Button type="button" onClick={addEntry}>
           <Plus size={18} />
           Add Achievement
         </Button>
       </div>
 
-      {(data || []).map((achievement, index) => (
-        <EntryCard
-          key={achievement.id || index}
-          onDelete={() => removeEntry(index)}
-          onToggle={() => toggleEntry(index)}
-          enabled={achievement.enabled !== false}
-        >
-          <div className="flex gap-4 mb-4">
-            <ImageUploader
-              value={achievement.image}
-              onChange={(url) => updateEntry(index, "image", url)}
-              onFileSelect={onFileSelect}
-              onPreview={onPreview}
-              label="Certificate Image"
-            />
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input
-              label="Title"
-              value={achievement.name}
-              onChange={(e) => updateEntry(index, "name", e.target.value)}
-            />
-            <Input
-              label="Issuer"
-              value={achievement.issuer}
-              onChange={(e) => updateEntry(index, "issuer", e.target.value)}
-            />
-            <Input
-              label="Date"
-              value={achievement.date}
-              onChange={(e) => updateEntry(index, "date", e.target.value)}
-              placeholder="e.g., January 2023"
-            />
-            <Input
-              label="Certificate Link"
-              value={achievement.link || ""}
-              onChange={(e) => updateEntry(index, "link", e.target.value)}
-              placeholder="https://..."
-            />
-          </div>
-          <div className="mt-4">
-            <Textarea
-              label="Description (optional)"
-              value={achievement.description}
-              onChange={(e) =>
-                updateEntry(index, "description", e.target.value)
-              }
-              placeholder="Description (separate points with new lines)"
-              rows={4}
-            />
-          </div>
-        </EntryCard>
-      ))}
+      {entries.map((achievement, index) => {
+        const hasInsecureHttp = /^http:\/\//i.test(achievement.link || "");
+        return (
+          <EntryCard
+            key={achievement.id || index}
+            onDelete={() => onChange(entries.filter((_, i) => i !== index))}
+            onToggle={() =>
+              updateEntry(index, "enabled", achievement.enabled === false)
+            }
+            enabled={achievement.enabled !== false}
+          >
+            <div className="mb-4">
+              <ImageUploader
+                value={achievement.image || ""}
+                onChange={(url) => updateEntry(index, "image", url)}
+                onFileSelect={onFileSelect}
+                onPreview={onPreview}
+                label="Certificate Image"
+              />
+            </div>
 
-      {(!data || data.length === 0) && (
-        <div className="text-center py-12 text-text-muted">
-          <Award size={48} className="mx-auto mb-4 opacity-50" />
-          <p>No achievements yet</p>
-          <Button variant="outline" className="mt-4" onClick={addEntry}>
-            Add Your First Achievement
-          </Button>
-        </div>
-      )}
+            {hasInsecureHttp && (
+              <div
+                role="alert"
+                className="mb-4 rounded-xl border border-amber-500/60 bg-amber-500/10 p-3 text-xs text-amber-400"
+              >
+                Verification link uses insecure <code>http://</code>. Update to{" "}
+                <code>https://</code> before saving.
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <FieldInput
+                label="Title"
+                value={achievement.name || ""}
+                onChange={(e) => updateEntry(index, "name", e.target.value)}
+              />
+              <FieldInput
+                label="Issuer"
+                value={achievement.issuer || ""}
+                onChange={(e) => updateEntry(index, "issuer", e.target.value)}
+              />
+              <FieldInput
+                label="Date"
+                value={achievement.date || ""}
+                onChange={(e) => updateEntry(index, "date", e.target.value)}
+              />
+              <div className="space-y-1.5">
+                <label
+                  htmlFor={`achievement-type-${index}`}
+                  className="block text-sm font-medium"
+                  style={{ color: "var(--color-text-secondary)" }}
+                >
+                  Achievement Type
+                </label>
+                <select
+                  id={`achievement-type-${index}`}
+                  aria-label="Achievement type"
+                  value={achievement.type || "certification"}
+                  onChange={(e) => updateEntry(index, "type", e.target.value)}
+                  className={FIELD_INPUT_CLASS}
+                  style={FIELD_STYLE}
+                >
+                  <option value="certification">Certification</option>
+                  <option value="award">Award</option>
+                </select>
+              </div>
+              <div className="md:col-span-2">
+                <FieldInput
+                  label="Verification Link"
+                  value={achievement.link || ""}
+                  onChange={(e) => updateEntry(index, "link", e.target.value)}
+                  placeholder="https://..."
+                />
+              </div>
+            </div>
+
+            <div className="mt-4">
+              <FieldTextarea
+                label="Description (optional)"
+                value={achievement.description || ""}
+                onChange={(e) =>
+                  updateEntry(index, "description", e.target.value)
+                }
+                rows={3}
+              />
+            </div>
+          </EntryCard>
+        );
+      })}
     </div>
   );
 };
 
-// Settings Tab (Section Visibility)
 const SettingsTab = ({ data, onChange }) => {
-  const sections = [
-    { id: "hero", label: "Hero Section" },
-    { id: "skills", label: "Skills Section" },
-    { id: "experience", label: "Experience Section" },
-    { id: "projects", label: "Projects Section" },
-    { id: "education", label: "Education Section" },
-    { id: "achievements", label: "Achievements Section" },
-    { id: "contact", label: "Contact Section" },
-  ];
+  const settings = {
+    showEducation: data?.showEducation !== false,
+    showAchievements: data?.showAchievements !== false,
+    sections: { ...DEFAULT_SECTIONS, ...(data?.sections || {}) },
+  };
 
-  const handleToggle = (sectionId) => {
-    const currentSettings = data.sections || {};
+  const toggleTopFlag = (flag) => {
     onChange({
-      ...data,
+      ...settings,
+      [flag]: !settings[flag],
+    });
+  };
+
+  const toggleSection = (sectionId) => {
+    onChange({
+      ...settings,
       sections: {
-        ...currentSettings,
-        [sectionId]: currentSettings[sectionId] === false ? true : false,
+        ...settings.sections,
+        [sectionId]: settings.sections[sectionId] === false,
       },
     });
   };
 
   return (
     <div className="space-y-6">
+      <SectionCard title="Global Visibility">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div
+            className="flex items-center justify-between rounded-xl border p-4"
+            style={{ borderColor: "var(--color-border)" }}
+          >
+            <span className="font-medium">Show Education</span>
+            <ToggleSwitch
+              label="Show Education"
+              checked={settings.showEducation}
+              onToggle={() => toggleTopFlag("showEducation")}
+            />
+          </div>
+          <div
+            className="flex items-center justify-between rounded-xl border p-4"
+            style={{ borderColor: "var(--color-border)" }}
+          >
+            <span className="font-medium">Show Achievements</span>
+            <ToggleSwitch
+              label="Show Achievements"
+              checked={settings.showAchievements}
+              onToggle={() => toggleTopFlag("showAchievements")}
+            />
+          </div>
+        </div>
+      </SectionCard>
+
       <SectionCard title="Section Visibility">
-        <p className="text-text-secondary mb-4">
-          Toggle which sections are visible on your portfolio.
-        </p>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {sections.map(({ id, label }) => {
-            const isVisible = data?.sections?.[id] !== false;
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {SECTION_SETTING_OPTIONS.map(({ id, label }) => {
+            const isVisible = settings.sections[id] !== false;
             return (
               <div
                 key={id}
-                className={cn(
-                  "flex items-center justify-between p-4 rounded-xl border transition-all duration-300",
-                  isVisible
-                    ? "bg-surface border-white/10"
-                    : "bg-surface/30 border-white/5 opacity-60",
-                )}
+                className="flex items-center justify-between rounded-xl border p-4"
+                style={{ borderColor: "var(--color-border)" }}
               >
-                <div className="flex items-center gap-3">
-                  <div
-                    className={cn(
-                      "w-2 h-2 rounded-full",
-                      isVisible ? "bg-accent-secondary" : "bg-text-muted",
-                    )}
-                  />
-                  <span
-                    className={cn(
-                      "font-medium",
-                      isVisible ? "text-text-primary" : "text-text-secondary",
-                    )}
-                  >
-                    {label}
-                  </span>
-                </div>
-                <button
-                  onClick={() => handleToggle(id)}
-                  className={cn(
-                    "p-2 rounded-lg transition-colors",
-                    isVisible
-                      ? "bg-accent/10 text-accent hover:bg-accent/20"
-                      : "bg-black/20 text-text-muted hover:bg-black/30",
-                  )}
-                >
-                  {isVisible ? <Eye size={18} /> : <EyeOff size={18} />}
-                </button>
+                <span className="font-medium">{label}</span>
+                <ToggleSwitch
+                  label={label}
+                  checked={isVisible}
+                  onToggle={() => toggleSection(id)}
+                />
               </div>
             );
           })}
@@ -1122,7 +1700,6 @@ const SettingsTab = ({ data, onChange }) => {
   );
 };
 
-// Main Admin Component
 const Admin = () => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -1133,91 +1710,87 @@ const Admin = () => {
   const [previewImage, setPreviewImage] = useState(null);
   const navigate = useNavigate();
 
+  const pendingUploads = useRef(new Map());
+
+  const handleLogout = useCallback(async () => {
+    try {
+      await axios.post("/api/logout", {}, { withCredentials: true });
+    } catch {
+      // Redirect even if session already expired
+    } finally {
+      navigate("/login");
+    }
+  }, [navigate]);
+
   useEffect(() => {
+    let active = true;
     const fetchData = async () => {
       try {
-        const token = localStorage.getItem("token");
-        if (!token) {
-          navigate("/login");
-          return;
+        const response = await axios.get("/api/portfolio?fresh=1", {
+          withCredentials: true,
+        });
+        if (active) {
+          setData(response.data);
         }
-
-        // Set default header
-        axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
-
-        const response = await axios.get("/api/portfolio");
-        setData(response.data);
       } catch (error) {
-        console.error("Failed to fetch data:", error);
         if (error.response?.status === 401) {
-          handleLogout();
+          await handleLogout();
+        } else {
+          toast.error("Failed to load portfolio data");
         }
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     };
 
     fetchData();
-  }, [navigate]);
+    return () => {
+      active = false;
+    };
+  }, [handleLogout]);
 
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-    delete axios.defaults.headers.common["Authorization"];
-    navigate("/login");
-  };
+  useEffect(() => {
+    const uploadsMap = pendingUploads.current;
+    return () => {
+      uploadsMap.clear();
+    };
+  }, []);
 
-  // Create a ref to store pending uploads (blob URL -> File)
-  const pendingUploads = useRef(new Map());
-
-  // Handle file selection (queueing uploads)
   const handleFileSelect = (file, blobUrl) => {
     pendingUploads.current.set(blobUrl, file);
     setIsDirty(true);
   };
 
-  // Allow clearing pending uploads when data is refreshed or component unmounts
-  useEffect(() => {
-    return () => {
-      pendingUploads.current.clear();
-    };
-  }, []);
-
   const processUploads = async (obj) => {
-    // If string is a blob URL, upload it
     if (typeof obj === "string" && obj.startsWith("blob:")) {
-      if (pendingUploads.current.has(obj)) {
-        const file = pendingUploads.current.get(obj);
-        const formData = new FormData();
-        formData.append("file", file);
-
-        try {
-          const response = await axios.post("/api/upload", formData, {
-            headers: {
-              "Content-Type": "multipart/form-data",
-              Authorization: `Bearer ${localStorage.getItem("token")}`,
-            },
-          });
-          return response.data.url;
-        } catch (error) {
-          console.error("Upload failed for", obj, error);
-          toast.error("One or more images failed to upload");
-          return obj; // Return original on failure
-        }
+      if (!pendingUploads.current.has(obj)) {
+        throw new Error("Missing queued file for blob URL");
       }
+      const file = pendingUploads.current.get(obj);
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await axios.post("/api/upload", formData, {
+        withCredentials: true,
+      });
+      if (!response?.data?.url) {
+        throw new Error("Upload response missing URL");
+      }
+      return response.data.url;
     }
 
-    // Recursively process arrays
     if (Array.isArray(obj)) {
       return Promise.all(obj.map(processUploads));
     }
 
-    // Recursively process objects
     if (typeof obj === "object" && obj !== null) {
-      const newObj = {};
-      for (const key in obj) {
-        newObj[key] = await processUploads(obj[key]);
+      const nextObj = {};
+      for (const key of Object.keys(obj)) {
+        nextObj[key] = await processUploads(obj[key]);
       }
-      return newObj;
+      return nextObj;
     }
 
     return obj;
@@ -1226,26 +1799,23 @@ const Admin = () => {
   const handleSave = async () => {
     setSaving(true);
     try {
-      // Process any pending uploads
       const processedData = await processUploads(data);
-
       await axios.post("/api/portfolio", processedData, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("token")}`,
-        },
+        withCredentials: true,
       });
 
-      // Update local state with processed URLs (no more blob URLs)
       setData(processedData);
       pendingUploads.current.clear();
-
-      toast.success("Changes saved successfully!");
       setIsDirty(false);
+      toast.success("Changes saved successfully!");
     } catch (error) {
-      console.error(error);
-      toast.error("Failed to save changes");
-      if (error.response?.status === 401) {
-        handleLogout();
+      const msg =
+        error?.response?.data?.error ||
+        error?.message ||
+        "Failed to save changes";
+      toast.error(msg);
+      if (error?.response?.status === 401) {
+        await handleLogout();
       }
     } finally {
       setSaving(false);
@@ -1253,31 +1823,36 @@ const Admin = () => {
   };
 
   const updateData = (section, value) => {
-    setData((prev) => ({ ...prev, [section]: value }));
+    setData((prev) => ({ ...(prev || {}), [section]: value }));
     setIsDirty(true);
   };
 
   const handleTabChange = (newTab) => {
     if (activeTab === newTab) return;
-
-    if (isDirty) {
-      if (
-        !window.confirm(
-          "You have unsaved changes. Are you sure you want to switch tabs without saving?",
-        )
-      ) {
-        return;
-      }
+    if (
+      isDirty &&
+      !window.confirm(
+        "You have unsaved changes. Are you sure you want to switch tabs without saving?",
+      )
+    ) {
+      return;
     }
-
     setActiveTab(newTab);
     setSidebarOpen(false);
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="w-12 h-12 border-4 border-accent-secondary/20 border-t-accent-secondary rounded-full animate-spin" />
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex min-h-screen items-center justify-center"
+        style={{ backgroundColor: "var(--color-main)" }}
+      >
+        <div
+          className="h-12 w-12 animate-spin rounded-full border-4 border-t-transparent"
+          style={{ borderColor: "var(--color-accent)" }}
+        />
       </div>
     );
   }
@@ -1292,15 +1867,19 @@ const Admin = () => {
       case "theme":
         return (
           <ThemeTab
-            data={data?.theme || {}}
-            onChange={(v) => updateData("theme", v)}
+            data={data?.themeV3}
+            onChange={(v) => updateData("themeV3", v)}
           />
         );
       case "profile":
         return (
           <ProfileTab
-            data={data?.profile}
-            onChange={(v) => updateData("profile", v)}
+            profile={data?.profile}
+            about={data?.about}
+            links={data?.links}
+            onProfileChange={(v) => updateData("profile", v)}
+            onAboutChange={(v) => updateData("about", v)}
+            onLinksChange={(v) => updateData("links", v)}
             {...commonProps}
           />
         );
@@ -1309,7 +1888,6 @@ const Admin = () => {
           <SkillsTab
             data={data?.skills}
             onChange={(v) => updateData("skills", v)}
-            {...commonProps}
           />
         );
       case "experience":
@@ -1317,7 +1895,6 @@ const Admin = () => {
           <ExperienceTab
             data={data?.experience}
             onChange={(v) => updateData("experience", v)}
-            {...commonProps}
           />
         );
       case "projects":
@@ -1357,190 +1934,211 @@ const Admin = () => {
   };
 
   return (
-    <div className="min-h-screen bg-primary">
+    <div
+      className="min-h-screen"
+      style={{
+        backgroundColor: "var(--color-main)",
+        color: "var(--color-text-primary)",
+      }}
+    >
       {/* Mobile Header */}
-      <div className="lg:hidden sticky top-0 z-50 glass border-b border-border">
-        <div className="flex items-center justify-between p-4">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setSidebarOpen(true)}
-              className="p-2 rounded-lg hover:bg-surface transition"
-            >
-              <Menu size={24} />
-            </button>
-            <h1 className="font-bold font-heading">
-              <GradientText>Admin</GradientText>
-            </h1>
-          </div>
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="success"
-              onClick={handleSave}
-              loading={saving}
-              disabled={!isDirty}
-            >
-              <Save size={16} />
-            </Button>
-            <Button size="sm" variant="ghost" onClick={handleLogout}>
-              <LogOut size={16} />
-            </Button>
-          </div>
+      <div
+        className="sticky top-0 z-40 flex items-center justify-between border-b p-4 lg:hidden"
+        style={{
+          backgroundColor: "var(--color-secondary)",
+          borderColor: "var(--color-border)",
+        }}
+      >
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            aria-label="Open navigation menu"
+            onClick={() => setSidebarOpen(true)}
+            className="min-h-[44px] min-w-[44px] rounded-lg p-2"
+          >
+            <Menu size={22} />
+          </button>
+          <h1 className="font-bold">Admin</h1>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleSave}
+            loading={saving}
+            disabled={!isDirty}
+          >
+            <Save size={16} />
+            Save Changes
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            aria-label="Logout"
+            onClick={handleLogout}
+          >
+            <LogOut size={16} />
+          </Button>
         </div>
       </div>
 
       <div className="flex">
-        {/* Sidebar Overlay (Mobile) */}
-        <AnimatePresence>
-          {sidebarOpen && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setSidebarOpen(false)}
-              className="lg:hidden fixed inset-0 bg-black/50 z-40"
-            />
-          )}
-        </AnimatePresence>
+        {sidebarOpen && (
+          <div
+            onClick={() => setSidebarOpen(false)}
+            className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          />
+        )}
 
-        {/* Sidebar */}
-        <motion.aside
+        <aside
           className={cn(
-            "fixed lg:sticky top-0 left-0 z-50 h-screen w-64 glass border-r border-border",
-            "transition-transform lg:translate-x-0",
+            "fixed top-0 left-0 z-50 flex h-screen w-64 flex-col border-r transition-transform lg:sticky lg:translate-x-0",
             sidebarOpen ? "translate-x-0" : "-translate-x-full",
           )}
+          style={{
+            backgroundColor: "var(--color-secondary)",
+            borderColor: "var(--color-border)",
+          }}
         >
-          {/* Sidebar Header */}
-          <div className="p-6 border-b border-border flex items-center justify-between">
-            <h1 className="text-xl font-bold font-heading">
-              <GradientText from="text-secondary" to="accent-secondary">
-                Dashboard
-              </GradientText>
-            </h1>
+          <div
+            className="flex items-center justify-between border-b p-6"
+            style={{ borderColor: "var(--color-border)" }}
+          >
+            <h1 className="text-xl font-bold">Dashboard</h1>
             <button
+              type="button"
+              aria-label="Close navigation menu"
               onClick={() => setSidebarOpen(false)}
-              className="lg:hidden p-2 rounded-lg hover:bg-surface transition"
+              className="rounded-lg p-2 lg:hidden"
             >
               <X size={20} />
             </button>
           </div>
 
-          {/* Navigation */}
-          <nav className="p-4 space-y-1">
-            {navItems.map((item) => {
+          <nav className="flex-1 space-y-1 overflow-y-auto p-4">
+            {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
+              const isActive = activeTab === item.id;
               return (
                 <button
                   key={item.id}
+                  type="button"
                   onClick={() => handleTabChange(item.id)}
-                  className={cn(
-                    "w-full flex items-center gap-3 px-4 py-3 rounded-xl transition",
-                    activeTab === item.id
-                      ? "bg-accent-secondary/20 text-accent-secondary"
-                      : "text-text-secondary hover:text-white hover:bg-surface",
-                  )}
+                  className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-4 py-2.5 text-left text-sm font-medium transition"
+                  style={{
+                    backgroundColor: isActive
+                      ? "var(--color-accent)"
+                      : "transparent",
+                    color: isActive
+                      ? "var(--color-on-accent)"
+                      : "var(--color-text-secondary)",
+                  }}
                 >
-                  <Icon size={20} />
-                  {item.label}
+                  <Icon size={18} />
+                  <span>{item.label}</span>
                 </button>
               );
             })}
           </nav>
 
-          {/* Sidebar Footer */}
-          <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-border">
+          <div
+            className="border-t p-4"
+            style={{ borderColor: "var(--color-border)" }}
+          >
             <div className="flex gap-2">
-              <a href="/" target="_blank" className="flex-1">
-                <Button variant="outline" size="sm" className="w-full">
-                  <Eye size={16} />
-                  Preview
-                </Button>
+              <a
+                href="/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-medium"
+                style={{ borderColor: "var(--color-border)" }}
+              >
+                <Eye size={16} />
+                <span>Preview</span>
               </a>
               <Button
+                type="button"
                 variant="ghost"
                 size="sm"
+                aria-label="Logout"
                 onClick={handleLogout}
-                className="text-error"
               >
                 <LogOut size={16} />
               </Button>
             </div>
           </div>
-        </motion.aside>
+        </aside>
 
-        {/* Main Content */}
-        <main className="flex-1 min-h-screen">
-          {/* Desktop Header */}
-          <header className="hidden lg:flex items-center justify-between py-4 px-8 border-b border-border sticky top-0 z-[500] bg-primary/80 backdrop-blur-md">
+        <main className="min-h-screen flex-1">
+          <header
+            className="sticky top-0 z-30 hidden items-center justify-between border-b px-8 py-4 lg:flex"
+            style={{
+              backgroundColor: "var(--color-secondary)",
+              borderColor: "var(--color-border)",
+            }}
+          >
             <div>
               <h2 className="text-2xl font-bold capitalize">{activeTab}</h2>
-              <p className="text-text-secondary text-sm mt-1">
+              <p
+                className="mt-0.5 text-sm"
+                style={{ color: "var(--color-text-secondary)" }}
+              >
                 Manage your {activeTab} information
               </p>
             </div>
-            <div className="flex gap-3">
-              <a href="/" target="_blank">
-                <Button variant="outline">
-                  <Eye size={18} />
-                  Preview Site
-                </Button>
+            <div className="flex items-center gap-3">
+              <a
+                href="/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-sm font-medium"
+                style={{ borderColor: "var(--color-border)" }}
+              >
+                <Eye size={18} />
+                <span>Preview Site</span>
               </a>
-              <Button onClick={handleSave} loading={saving} disabled={!isDirty}>
+              <Button
+                type="button"
+                onClick={handleSave}
+                loading={saving}
+                disabled={!isDirty}
+              >
                 <Save size={18} />
-                {saving ? "Saving..." : "Save Changes"}
+                <span>{saving ? "Saving..." : "Save Changes"}</span>
               </Button>
             </div>
           </header>
 
-          {/* Content */}
-          <div className="p-6 lg:p-8">
-            <div className="max-w-4xl">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activeTab}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -20 }}
-                  transition={{ duration: 0.2 }}
-                  className="w-full min-w-0"
-                >
-                  {renderTab()}
-                </motion.div>
-              </AnimatePresence>
-            </div>
+          <div className="p-5 lg:p-8">
+            <div className="mx-auto max-w-4xl">{renderTab()}</div>
           </div>
         </main>
       </div>
 
-      {/* Image Preview Modal */}
-      <AnimatePresence>
-        {previewImage && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+      {previewImage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setPreviewImage(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+        >
+          <img
+            src={previewImage}
+            alt="Preview"
+            className="max-h-[90vh] max-w-full rounded-lg object-contain"
+            onClick={(e) => e.stopPropagation()}
+          />
+          <button
+            type="button"
+            aria-label="Close preview"
             onClick={() => setPreviewImage(null)}
-            className="fixed inset-0 z-[1000] bg-black/80 flex items-center justify-center p-4 cursor-zoom-out"
+            className="absolute top-4 right-4 rounded-full bg-black/60 p-2 text-white"
           >
-            <motion.img
-              initial={{ scale: 0.9 }}
-              animate={{ scale: 1 }}
-              exit={{ scale: 0.9 }}
-              src={previewImage}
-              alt="Preview"
-              className="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            />
-            <button
-              onClick={() => setPreviewImage(null)}
-              className="absolute top-4 right-4 p-2 bg-black/50 text-white rounded-full hover:bg-black/70"
-            >
-              <X size={24} />
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            <X size={22} />
+          </button>
+        </div>
+      )}
     </div>
   );
 };

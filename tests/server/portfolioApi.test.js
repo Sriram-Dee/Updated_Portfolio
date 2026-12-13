@@ -247,3 +247,84 @@ describe("V3 Portfolio API: getDefaultData, GET/POST /api/portfolio, GET /api/co
     expect(storedAfterSave.projects).toHaveLength(1);
   });
 });
+
+describe("Body limits & sanitized error responses (QA-02)", () => {
+  test("AC-QA-03.2: enforces 2mb limit on /api/portfolio and 16kb limit on /api/login & /api/contact", async () => {
+    const { createApp } = await import("../../api/index.js");
+    const app = createApp({
+      dataPath: await makeTempDataPath(null),
+      env: {
+        NODE_ENV: "test",
+        JWT_SECRET: TEST_SECRET,
+        ADMIN_PASSWORD_HASH: TEST_HASH,
+      },
+    });
+    const agent = await loginAgent(app);
+
+    const oversizedPortfolio = JSON.stringify({
+      blob: "a".repeat(2 * 1024 * 1024 + 1024),
+    });
+    const portfolioRes = await agent
+      .post("/api/portfolio")
+      .set("Content-Type", "application/json")
+      .send(oversizedPortfolio);
+    expect(portfolioRes.status).toBe(413);
+    expect(portfolioRes.body).toEqual({ error: "Payload too large" });
+
+    const oversizedSmall = JSON.stringify({
+      password: "a".repeat(20 * 1024),
+    });
+    const loginRes = await request(app)
+      .post("/api/login")
+      .set("Content-Type", "application/json")
+      .send(oversizedSmall);
+    expect(loginRes.status).toBe(413);
+    expect(loginRes.body).toEqual({ error: "Payload too large" });
+
+    const contactRes = await request(app)
+      .post("/api/contact")
+      .set("Content-Type", "application/json")
+      .send(oversizedSmall);
+    expect(contactRes.status).toBe(413);
+    expect(contactRes.body).toEqual({ error: "Payload too large" });
+  });
+
+  test("AC-QA-03.3: returns sanitized JSON errors without stack traces, paths, or internal messages", async () => {
+    const { createApp } = await import("../../api/index.js");
+    const secretLeakMessage =
+      "EACCES: permission denied, open '/srv/secrets/.env' token=ghp_SECRET123";
+    const failingApp = createApp({
+      env: {
+        NODE_ENV: "production",
+        JWT_SECRET: TEST_SECRET,
+        ADMIN_PASSWORD_HASH: TEST_HASH,
+      },
+      storage: {
+        getData: async () => {
+          throw new Error(secretLeakMessage);
+        },
+        saveData: async () => {
+          throw new Error(secretLeakMessage);
+        },
+      },
+    });
+
+    const getRes = await request(failingApp).get("/api/portfolio");
+    expect(getRes.status).toBe(500);
+    expect(getRes.body).toEqual({ error: "Internal server error" });
+    expect(JSON.stringify(getRes.body)).not.toContain("ghp_SECRET123");
+    expect(JSON.stringify(getRes.body)).not.toContain("/srv/secrets");
+    expect(JSON.stringify(getRes.body)).not.toContain("stack");
+
+    const callRes = await request(failingApp).get("/api/contact/call");
+    expect(callRes.status).toBe(500);
+    expect(callRes.body).toEqual({ error: "Internal server error" });
+
+    const badJsonRes = await request(failingApp)
+      .post("/api/login")
+      .set("Content-Type", "application/json")
+      .send("{invalid-json");
+    expect(badJsonRes.status).toBe(400);
+    expect(badJsonRes.body).toEqual({ error: "Invalid JSON payload" });
+  });
+});

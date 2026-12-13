@@ -219,7 +219,9 @@ export function createApp(options = {}) {
   const app = express();
   app.set("trust proxy", 1);
   app.use(cookieParser());
-  app.use(express.json({ limit: "10mb" }));
+  app.use("/api/login", express.json({ limit: "16kb" }));
+  app.use("/api/contact", express.json({ limit: "16kb" }));
+  app.use(express.json({ limit: "2mb" }));
 
   // Configure Cloudinary (optional)
   if (initialEnv.CLOUDINARY_CLOUD_NAME) {
@@ -384,7 +386,7 @@ export function createApp(options = {}) {
   });
 
   // Login (rate-limited, fail-closed, httpOnly cookie)
-  app.post("/api/login", loginLimiter, async (req, res) => {
+  app.post("/api/login", loginLimiter, async (req, res, next) => {
     try {
       const env = getEnv();
 
@@ -429,8 +431,7 @@ export function createApp(options = {}) {
 
       return res.json({ success: true });
     } catch (error) {
-      console.error("Login error:", error);
-      return res.status(500).json({ error: "Login failed" });
+      return next(error);
     }
   });
 
@@ -551,7 +552,7 @@ export function createApp(options = {}) {
   });
 
   // Upload image (protected)
-  app.post("/api/upload", authMiddleware, async (req, res) => {
+  app.post("/api/upload", authMiddleware, async (req, res, next) => {
     try {
       const env = getEnv();
       // Check if Cloudinary is configured
@@ -583,13 +584,12 @@ export function createApp(options = {}) {
         res.json({ url: result.secure_url });
       });
     } catch (error) {
-      console.error("Upload error:", error);
-      res.status(500).json({ error: "Failed to upload image" });
+      return next(error);
     }
   });
 
   // Contact form
-  app.post("/api/contact", async (req, res) => {
+  app.post("/api/contact", async (req, res, next) => {
     try {
       const env = getEnv();
       const { name, email, message } = req.body;
@@ -660,8 +660,7 @@ export function createApp(options = {}) {
 
       res.json({ success: true, message: "Message sent successfully" });
     } catch (error) {
-      console.error("Contact form error:", error);
-      res.status(500).json({ error: "Failed to send message" });
+      return next(error);
     }
   });
 
@@ -670,10 +669,26 @@ export function createApp(options = {}) {
     res.status(404).json({ error: "Not found" });
   });
 
-  // Error handler
-  app.use((err, req, res, next) => {
+  // Error handler (sanitized JSON, zero stack traces or internal details)
+  app.use((err, req, res, _next) => {
+    if (
+      err?.type === "entity.too.large" ||
+      err?.status === 413 ||
+      err?.statusCode === 413
+    ) {
+      return res.status(413).json({ error: "Payload too large" });
+    }
+
+    if (
+      err?.type === "entity.parse.failed" ||
+      (err instanceof SyntaxError &&
+        (err?.status === 400 || err?.statusCode === 400))
+    ) {
+      return res.status(400).json({ error: "Invalid JSON payload" });
+    }
+
     console.error("Server error:", err);
-    res.status(500).json({ error: "Internal server error" });
+    return res.status(500).json({ error: "Internal server error" });
   });
 
   return app;

@@ -17,7 +17,8 @@
     "test:server": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:client": "cd client && npm test",
     "test:e2e": "playwright test --config=tests/e2e/playwright.config.js",
-    "test": "npm run test:server && npm run test:client"
+    "test": "npm run test:server && npm run test:client",
+    "migrate:v3": "node server/migrate-v3.js"
   },
   "dependencies": {
     "@octokit/rest": "^22.0.1",

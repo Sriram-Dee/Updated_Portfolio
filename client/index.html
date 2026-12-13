@@ -17,6 +17,107 @@
     />
     <meta property="og:type" content="website" />
     <meta name="theme-color" content="#0B1220" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/fonts/archivo-black-latin-400-normal.woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/fonts/instrument-sans-latin-400-normal.woff2"
+      crossorigin
+    />
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var mode = "light";
+        try {
+          var saved = window.localStorage.getItem("theme-mode");
+          if (saved === "light" || saved === "dark") {
+            mode = saved;
+          } else if (
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches
+          ) {
+            mode = "dark";
+          }
+        } catch (e) {
+          try {
+            if (
+              window.matchMedia &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches
+            ) {
+              mode = "dark";
+            }
+          } catch (e2) {}
+        }
+        root.dataset.theme = mode;
+        root.style.colorScheme = mode;
+        try {
+          var raw = window.localStorage.getItem("theme-v3-cache");
+          if (!raw) return;
+          var parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object") return;
+          var hexRe = /^#[0-9A-Fa-f]{6}$/;
+          var tokens =
+            parsed.tokens &&
+            typeof parsed.tokens === "object" &&
+            parsed.tokens[mode];
+          if (tokens && typeof tokens === "object") {
+            for (var k in tokens) {
+              if (
+                Object.prototype.hasOwnProperty.call(tokens, k) &&
+                k.indexOf("--color-") === 0 &&
+                typeof tokens[k] === "string" &&
+                hexRe.test(tokens[k])
+              ) {
+                root.style.setProperty(k, tokens[k]);
+              }
+            }
+            if (
+              typeof tokens["--color-main"] === "string" &&
+              hexRe.test(tokens["--color-main"])
+            ) {
+              root.style.setProperty("--color-primary", tokens["--color-main"]);
+            }
+            return;
+          }
+          var source =
+            parsed.themeV3 && typeof parsed.themeV3 === "object"
+              ? parsed.themeV3
+              : parsed;
+          var pal = source[mode];
+          if (pal && typeof pal === "object") {
+            var map = {
+              main: "--color-main",
+              secondary: "--color-secondary",
+              accent: "--color-accent",
+              accentSecondary: "--color-accent-secondary",
+              accentTertiary: "--color-accent-tertiary",
+            };
+            for (var key in map) {
+              if (
+                Object.prototype.hasOwnProperty.call(map, key) &&
+                typeof pal[key] === "string" &&
+                hexRe.test(pal[key])
+              ) {
+                root.style.setProperty(map[key], pal[key]);
+              }
+            }
+            if (typeof pal.main === "string" && hexRe.test(pal.main)) {
+              root.style.setProperty("--color-primary", pal.main);
+            }
+            if (typeof pal.secondary === "string" && hexRe.test(pal.secondary)) {
+              root.style.setProperty("--color-surface", pal.secondary);
+            }
+          }
+        } catch (e3) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

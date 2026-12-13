@@ -1,4 +1,6 @@
 import express from "express";
+import cookieParser from "cookie-parser";
+import { rateLimit } from "express-rate-limit";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import nodemailer from "nodemailer";
@@ -8,129 +10,76 @@ import multiparty from "multiparty";
 import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
+import { loginPayloadSchema } from "./schema.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const app = express();
-app.use(express.json({ limit: "10mb" }));
-
-// Environment variables
-const {
-  JWT_SECRET = "dev-secret-change-in-production",
-  ADMIN_PASSWORD_HASH,
-  EMAIL_USER,
-  EMAIL_PASS,
-  CONTACT_TO_EMAIL,
-  GITHUB_TOKEN,
-  GITHUB_OWNER,
-  GITHUB_REPO,
-  GITHUB_BRANCH,
-  GITHUB_DATA_PATH,
-  CLOUDINARY_CLOUD_NAME,
-  CLOUDINARY_API_KEY,
-  CLOUDINARY_API_SECRET,
-} = process.env;
-
-// Local data file path
+export const ADMIN_COOKIE_NAME = "portfolio_admin_token";
+const JWT_EXPIRES_IN = "2h";
+const ADMIN_COOKIE_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 const LOCAL_DATA_PATH = path.join(__dirname, "..", "server", "data.json");
 
-// Configure Cloudinary (optional)
-if (CLOUDINARY_CLOUD_NAME) {
-  cloudinary.config({
-    cloud_name: CLOUDINARY_CLOUD_NAME,
-    api_key: CLOUDINARY_API_KEY,
-    api_secret: CLOUDINARY_API_SECRET,
-  });
-}
+function getAllowedOrigins(env) {
+  const raw = env.CORS_ALLOWED_ORIGINS || "";
+  const parsed = raw
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item) => {
+      try {
+        return new URL(item).origin;
+      } catch {
+        return null;
+      }
+    })
+    .filter(Boolean);
 
-// Configure GitHub client (optional - only if credentials provided)
-const useGitHub = !!(GITHUB_TOKEN && GITHUB_OWNER && GITHUB_REPO);
-const octokit = useGitHub ? new Octokit({ auth: GITHUB_TOKEN }) : null;
-
-console.log(
-  `📦 Data storage: ${useGitHub ? "GitHub" : "Local file (server/data.json)"}`,
-);
-
-// Auth middleware
-const authMiddleware = (req, res, next) => {
-  try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader?.startsWith("Bearer ")) {
-      return res.status(401).json({ error: "No token provided" });
-    }
-
-    const token = authHeader.split(" ")[1];
-    const decoded = jwt.verify(token, JWT_SECRET);
-    req.user = decoded;
-    next();
-  } catch (error) {
-    return res.status(401).json({ error: "Invalid token" });
+  if (parsed.length > 0) {
+    return new Set(parsed);
   }
-};
 
-// Helper: Get data from local file
-async function getDataFromLocal() {
-  try {
-    const content = await fs.readFile(LOCAL_DATA_PATH, "utf-8");
-    return { data: JSON.parse(content), sha: null };
-  } catch (error) {
-    if (error.code === "ENOENT") {
-      const defaultData = getDefaultData();
-      await saveDataToLocal(defaultData);
-      return { data: defaultData, sha: null };
-    }
-    throw error;
+  if (env.NODE_ENV !== "production") {
+    return new Set([
+      "http://localhost:5173",
+      "http://127.0.0.1:5173",
+      "http://localhost:3000",
+      "http://localhost:3001",
+    ]);
   }
+
+  return new Set();
 }
 
-// Helper: Save data to local file
-async function saveDataToLocal(data) {
-  await fs.writeFile(LOCAL_DATA_PATH, JSON.stringify(data, null, 2), "utf-8");
-}
+function verifyRequestOrigin(req, env) {
+  const allowedOrigins = getAllowedOrigins(env);
+  const requestHost = req.get("host");
 
-// Helper: Get data from GitHub
-async function getDataFromGitHub() {
-  try {
-    const { data } = await octokit.repos.getContent({
-      owner: GITHUB_OWNER,
-      repo: GITHUB_REPO,
-      path: GITHUB_DATA_PATH || "server/data.json",
-      ref: GITHUB_BRANCH || undefined,
-    });
-
-    const content = Buffer.from(data.content, "base64").toString("utf-8");
-    return { data: JSON.parse(content), sha: data.sha };
-  } catch (error) {
-    if (error.status === 404) {
-      return { data: getDefaultData(), sha: null };
+  const checkHeaderUrl = (headerValue) => {
+    if (!headerValue || headerValue === "null") return false;
+    try {
+      const parsed = new URL(headerValue);
+      if (allowedOrigins.has(parsed.origin)) return true;
+      if (requestHost && parsed.host === requestHost) {
+        return env.NODE_ENV === "production"
+          ? parsed.protocol === "https:"
+          : parsed.protocol === "http:" || parsed.protocol === "https:";
+      }
+      return false;
+    } catch {
+      return false;
     }
-    throw error;
+  };
+
+  if (req.headers.origin !== undefined) {
+    return checkHeaderUrl(req.headers.origin);
   }
-}
 
-// Helper: Save data to GitHub
-async function saveDataToGitHub(data, sha) {
-  const content = Buffer.from(JSON.stringify(data, null, 2)).toString("base64");
+  if (req.headers.referer !== undefined) {
+    return checkHeaderUrl(req.headers.referer);
+  }
 
-  await octokit.repos.createOrUpdateFileContents({
-    owner: GITHUB_OWNER,
-    repo: GITHUB_REPO,
-    path: GITHUB_DATA_PATH || "server/data.json",
-    branch: GITHUB_BRANCH || undefined,
-    message: "Update portfolio data",
-    content,
-    sha: sha || undefined,
-  });
-}
-
-// Unified data access functions
-async function getData() {
-  return useGitHub ? getDataFromGitHub() : getDataFromLocal();
-}
-
-async function saveData(data, sha) {
-  return useGitHub ? saveDataToGitHub(data, sha) : saveDataToLocal(data);
+  return true;
 }
 
 // Helper: Get default data structure
@@ -165,173 +114,378 @@ function getDefaultData() {
   };
 }
 
-// Routes
+/**
+ * Creates the Express API application. Supports env and storage overrides for testing.
+ *
+ * @param {object} [options]
+ * @returns {import("express").Express}
+ */
+export function createApp(options = {}) {
+  const getEnv = () => options.env || process.env;
+  const initialEnv = getEnv();
+  const localDataPath = options.dataPath || LOCAL_DATA_PATH;
 
-// Health check
-app.get("/api/health", (req, res) => {
-  res.json({
-    status: "ok",
-    timestamp: new Date().toISOString(),
-    storage: useGitHub ? "github" : "local",
+  const app = express();
+  app.set("trust proxy", 1);
+  app.use(cookieParser());
+  app.use(express.json({ limit: "10mb" }));
+
+  // Configure Cloudinary (optional)
+  if (initialEnv.CLOUDINARY_CLOUD_NAME) {
+    cloudinary.config({
+      cloud_name: initialEnv.CLOUDINARY_CLOUD_NAME,
+      api_key: initialEnv.CLOUDINARY_API_KEY,
+      api_secret: initialEnv.CLOUDINARY_API_SECRET,
+    });
+  }
+
+  // Configure GitHub client (optional - only if credentials provided)
+  const useGitHub = !!(
+    !options.storage &&
+    !options.dataPath &&
+    initialEnv.GITHUB_TOKEN &&
+    initialEnv.GITHUB_OWNER &&
+    initialEnv.GITHUB_REPO
+  );
+  const octokit = useGitHub
+    ? new Octokit({ auth: initialEnv.GITHUB_TOKEN })
+    : null;
+
+  if (initialEnv.NODE_ENV !== "test") {
+    console.log(
+      `📦 Data storage: ${useGitHub ? "GitHub" : "Local file (server/data.json)"}`,
+    );
+  }
+
+  // Storage helpers
+  async function getDataFromLocal() {
+    try {
+      const content = await fs.readFile(localDataPath, "utf-8");
+      return { data: JSON.parse(content), sha: null };
+    } catch (error) {
+      if (error.code === "ENOENT") {
+        const defaultData = getDefaultData();
+        await saveDataToLocal(defaultData);
+        return { data: defaultData, sha: null };
+      }
+      throw error;
+    }
+  }
+
+  async function saveDataToLocal(data) {
+    await fs.writeFile(localDataPath, JSON.stringify(data, null, 2), "utf-8");
+  }
+
+  async function getDataFromGitHub() {
+    const env = getEnv();
+    try {
+      const { data } = await octokit.repos.getContent({
+        owner: env.GITHUB_OWNER,
+        repo: env.GITHUB_REPO,
+        path: env.GITHUB_DATA_PATH || "server/data.json",
+        ref: env.GITHUB_BRANCH || undefined,
+      });
+
+      const content = Buffer.from(data.content, "base64").toString("utf-8");
+      return { data: JSON.parse(content), sha: data.sha };
+    } catch (error) {
+      if (error.status === 404) {
+        return { data: getDefaultData(), sha: null };
+      }
+      throw error;
+    }
+  }
+
+  async function saveDataToGitHub(data, sha) {
+    const env = getEnv();
+    const content = Buffer.from(JSON.stringify(data, null, 2)).toString(
+      "base64",
+    );
+
+    await octokit.repos.createOrUpdateFileContents({
+      owner: env.GITHUB_OWNER,
+      repo: env.GITHUB_REPO,
+      path: env.GITHUB_DATA_PATH || "server/data.json",
+      branch: env.GITHUB_BRANCH || undefined,
+      message: "Update portfolio data",
+      content,
+      sha: sha || undefined,
+    });
+  }
+
+  async function getData() {
+    if (options.storage?.getData) {
+      return options.storage.getData();
+    }
+    return useGitHub ? getDataFromGitHub() : getDataFromLocal();
+  }
+
+  async function saveData(data, sha) {
+    if (options.storage?.saveData) {
+      return options.storage.saveData(data, sha);
+    }
+    return useGitHub ? saveDataToGitHub(data, sha) : saveDataToLocal(data);
+  }
+
+  // Per-IP login rate limiter (counts failed attempts only)
+  const loginLimiter = rateLimit({
+    windowMs: options.loginRateLimit?.windowMs ?? 15 * 60 * 1000,
+    limit: options.loginRateLimit?.max ?? 5,
+    skipSuccessfulRequests: true,
+    standardHeaders: "draft-7",
+    legacyHeaders: true,
+    handler: (req, res, _next, rateLimitOptions) => {
+      const resetTime = req.rateLimit?.resetTime;
+      const retrySeconds = resetTime
+        ? Math.max(1, Math.ceil((resetTime.getTime() - Date.now()) / 1000))
+        : Math.ceil(rateLimitOptions.windowMs / 1000);
+      res.set("Retry-After", String(retrySeconds));
+      return res.status(429).json({
+        error: "Too many failed login attempts. Please try again later.",
+      });
+    },
   });
-});
 
-// Login
-app.post("/api/login", async (req, res) => {
-  try {
-    const { password } = req.body;
+  // Auth middleware using httpOnly cookie + Origin/Referer verification
+  const authMiddleware = (req, res, next) => {
+    const env = getEnv();
 
-    if (!password) {
-      return res.status(400).json({ error: "Password is required" });
+    if (
+      ["POST", "PUT", "PATCH", "DELETE"].includes(req.method) &&
+      !verifyRequestOrigin(req, env)
+    ) {
+      return res.status(403).json({ error: "Forbidden origin" });
     }
 
-    // For development without password hash, accept "admin"
-    if (!ADMIN_PASSWORD_HASH) {
-      if (password === "admin") {
-        const token = jwt.sign({ admin: true }, JWT_SECRET, {
-          expiresIn: "7d",
+    const token = req.cookies?.[ADMIN_COOKIE_NAME];
+    if (!token) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+
+    const jwtSecret = env.JWT_SECRET?.trim();
+    if (!jwtSecret) {
+      return res
+        .status(503)
+        .json({ error: "Authentication service is not configured" });
+    }
+
+    try {
+      const decoded = jwt.verify(token, jwtSecret);
+      if (!decoded || decoded.admin !== true) {
+        return res.status(401).json({ error: "Invalid token" });
+      }
+      req.user = decoded;
+      return next();
+    } catch {
+      return res.status(401).json({ error: "Invalid token" });
+    }
+  };
+
+  // Routes
+
+  // Health check
+  app.get("/api/health", (req, res) => {
+    res.json({
+      status: "ok",
+      timestamp: new Date().toISOString(),
+      storage: useGitHub ? "github" : "local",
+    });
+  });
+
+  // Login (rate-limited, fail-closed, httpOnly cookie)
+  app.post("/api/login", loginLimiter, async (req, res) => {
+    try {
+      const env = getEnv();
+
+      if (!verifyRequestOrigin(req, env)) {
+        return res.status(403).json({ error: "Forbidden origin" });
+      }
+
+      const parsed = loginPayloadSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Password is required" });
+      }
+
+      const jwtSecret = env.JWT_SECRET?.trim();
+      const adminPasswordHash = env.ADMIN_PASSWORD_HASH?.trim();
+
+      if (!jwtSecret || !adminPasswordHash) {
+        return res
+          .status(503)
+          .json({ error: "Authentication service is not configured" });
+      }
+
+      const isValid = await bcrypt.compare(
+        parsed.data.password,
+        adminPasswordHash,
+      );
+      if (!isValid) {
+        return res.status(401).json({ error: "Invalid password" });
+      }
+
+      const token = jwt.sign({ admin: true }, jwtSecret, {
+        expiresIn: JWT_EXPIRES_IN,
+      });
+      const isProduction = env.NODE_ENV === "production";
+
+      res.cookie(ADMIN_COOKIE_NAME, token, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: isProduction,
+        path: "/",
+        maxAge: ADMIN_COOKIE_MAX_AGE_MS,
+      });
+
+      return res.json({ success: true });
+    } catch (error) {
+      console.error("Login error:", error);
+      return res.status(500).json({ error: "Login failed" });
+    }
+  });
+
+  // Logout (clears admin session cookie)
+  app.post("/api/logout", (req, res) => {
+    const env = getEnv();
+    if (!verifyRequestOrigin(req, env)) {
+      return res.status(403).json({ error: "Forbidden origin" });
+    }
+
+    const isProduction = env.NODE_ENV === "production";
+    res.clearCookie(ADMIN_COOKIE_NAME, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: isProduction,
+      path: "/",
+    });
+
+    return res.json({ success: true });
+  });
+
+  // Verify token
+  app.post("/api/verify-token", authMiddleware, (req, res) => {
+    res.json({ valid: true });
+  });
+
+  // Get portfolio data
+  app.get("/api/portfolio", async (req, res) => {
+    try {
+      const { data } = await getData();
+      res.json(data);
+    } catch (error) {
+      console.error("Error fetching portfolio:", error);
+      res.status(500).json({ error: "Failed to fetch portfolio data" });
+    }
+  });
+
+  // Update portfolio data (protected)
+  app.post("/api/portfolio", authMiddleware, async (req, res) => {
+    try {
+      const newData = req.body;
+
+      // Get current SHA for GitHub update
+      const { sha } = await getData();
+
+      // Save data
+      await saveData(newData, sha);
+
+      res.json({ success: true, message: "Portfolio updated successfully" });
+    } catch (error) {
+      console.error("Error updating portfolio:", error);
+      res.status(500).json({ error: "Failed to update portfolio" });
+    }
+  });
+
+  // Upload image (protected)
+  app.post("/api/upload", authMiddleware, async (req, res) => {
+    try {
+      const env = getEnv();
+      // Check if Cloudinary is configured
+      if (!env.CLOUDINARY_CLOUD_NAME) {
+        return res.status(400).json({
+          error: "Image uploads require Cloudinary configuration",
         });
-        return res.json({ token });
-      }
-      return res.status(401).json({ error: "Invalid password" });
-    }
-
-    // Verify password
-    const isValid = await bcrypt.compare(password, ADMIN_PASSWORD_HASH);
-    if (!isValid) {
-      return res.status(401).json({ error: "Invalid password" });
-    }
-
-    // Generate JWT
-    const token = jwt.sign({ admin: true }, JWT_SECRET, { expiresIn: "7d" });
-    res.json({ token });
-  } catch (error) {
-    console.error("Login error:", error);
-    res.status(500).json({ error: "Login failed" });
-  }
-});
-
-// Verify token
-app.post("/api/verify-token", authMiddleware, (req, res) => {
-  res.json({ valid: true });
-});
-
-// Get portfolio data
-app.get("/api/portfolio", async (req, res) => {
-  try {
-    const { data } = await getData();
-    res.json(data);
-  } catch (error) {
-    console.error("Error fetching portfolio:", error);
-    res.status(500).json({ error: "Failed to fetch portfolio data" });
-  }
-});
-
-// Update portfolio data (protected)
-app.post("/api/portfolio", authMiddleware, async (req, res) => {
-  try {
-    const newData = req.body;
-
-    // Get current SHA for GitHub update
-    const { sha } = await getData();
-
-    // Save data
-    await saveData(newData, sha);
-
-    res.json({ success: true, message: "Portfolio updated successfully" });
-  } catch (error) {
-    console.error("Error updating portfolio:", error);
-    res.status(500).json({ error: "Failed to update portfolio" });
-  }
-});
-
-// Upload image (protected)
-app.post("/api/upload", authMiddleware, async (req, res) => {
-  try {
-    // Check if Cloudinary is configured
-    if (!CLOUDINARY_CLOUD_NAME) {
-      return res.status(400).json({
-        error: "Image uploads require Cloudinary configuration",
-      });
-    }
-
-    const form = new multiparty.Form();
-
-    form.parse(req, async (err, fields, files) => {
-      if (err) {
-        return res.status(400).json({ error: "Failed to parse form data" });
       }
 
-      const file = files.file?.[0];
-      if (!file) {
-        return res.status(400).json({ error: "No file provided" });
+      const form = new multiparty.Form();
+
+      form.parse(req, async (err, fields, files) => {
+        if (err) {
+          return res.status(400).json({ error: "Failed to parse form data" });
+        }
+
+        const file = files.file?.[0];
+        if (!file) {
+          return res.status(400).json({ error: "No file provided" });
+        }
+
+        // Upload to Cloudinary
+        const result = await cloudinary.uploader.upload(file.path, {
+          folder: "portfolio",
+          resource_type: "auto",
+          transformation: [{ quality: "auto:good" }, { fetch_format: "auto" }],
+        });
+
+        res.json({ url: result.secure_url });
+      });
+    } catch (error) {
+      console.error("Upload error:", error);
+      res.status(500).json({ error: "Failed to upload image" });
+    }
+  });
+
+  // Contact form
+  app.post("/api/contact", async (req, res) => {
+    try {
+      const env = getEnv();
+      const { name, email, message } = req.body;
+
+      // Validation
+      if (!name?.trim()) {
+        return res.status(400).json({ error: "Name is required" });
+      }
+      if (!email?.trim()) {
+        return res.status(400).json({ error: "Email is required" });
+      }
+      if (!message?.trim()) {
+        return res.status(400).json({ error: "Message is required" });
       }
 
-      // Upload to Cloudinary
-      const result = await cloudinary.uploader.upload(file.path, {
-        folder: "portfolio",
-        resource_type: "auto",
-        transformation: [{ quality: "auto:good" }, { fetch_format: "auto" }],
+      // Email regex validation
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) {
+        return res.status(400).json({ error: "Invalid email format" });
+      }
+
+      const emailPass = env.EMAIL_APP_PASSWORD || env.EMAIL_PASS;
+
+      // Check if email is configured
+      if (!env.EMAIL_USER || !emailPass) {
+        console.log("Contact form submission (email not configured):", {
+          name,
+          email,
+          message,
+        });
+        return res.json({
+          success: true,
+          message: "Message received (email not configured)",
+        });
+      }
+
+      // Create transporter
+      const transporter = nodemailer.createTransport({
+        service: "gmail",
+        auth: {
+          user: env.EMAIL_USER,
+          pass: emailPass,
+        },
       });
 
-      res.json({ url: result.secure_url });
-    });
-  } catch (error) {
-    console.error("Upload error:", error);
-    res.status(500).json({ error: "Failed to upload image" });
-  }
-});
-
-// Contact form
-app.post("/api/contact", async (req, res) => {
-  try {
-    const { name, email, message } = req.body;
-
-    // Validation
-    if (!name?.trim()) {
-      return res.status(400).json({ error: "Name is required" });
-    }
-    if (!email?.trim()) {
-      return res.status(400).json({ error: "Email is required" });
-    }
-    if (!message?.trim()) {
-      return res.status(400).json({ error: "Message is required" });
-    }
-
-    // Email regex validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      return res.status(400).json({ error: "Invalid email format" });
-    }
-
-    // Check if email is configured
-    if (!EMAIL_USER || !EMAIL_PASS) {
-      console.log("Contact form submission (email not configured):", {
-        name,
-        email,
-        message,
-      });
-      return res.json({
-        success: true,
-        message: "Message received (email not configured)",
-      });
-    }
-
-    // Create transporter
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {
-        user: EMAIL_USER,
-        pass: EMAIL_PASS,
-      },
-    });
-
-    // Send email
-    await transporter.sendMail({
-      from: EMAIL_USER,
-      to: CONTACT_TO_EMAIL || EMAIL_USER,
-      subject: `Portfolio Contact: ${name}`,
-      html: `
+      // Send email
+      await transporter.sendMail({
+        from: env.EMAIL_USER,
+        to: env.CONTACT_TO_EMAIL || env.EMAIL_USER,
+        subject: `Portfolio Contact: ${name}`,
+        html: `
         <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
           <h2 style="color: #333; border-bottom: 2px solid #8B5CF6; padding-bottom: 10px;">
             New Contact Form Submission
@@ -347,24 +501,28 @@ app.post("/api/contact", async (req, res) => {
           </p>
         </div>
       `,
-    });
+      });
 
-    res.json({ success: true, message: "Message sent successfully" });
-  } catch (error) {
-    console.error("Contact form error:", error);
-    res.status(500).json({ error: "Failed to send message" });
-  }
-});
+      res.json({ success: true, message: "Message sent successfully" });
+    } catch (error) {
+      console.error("Contact form error:", error);
+      res.status(500).json({ error: "Failed to send message" });
+    }
+  });
 
-// 404 handler
-app.use((req, res) => {
-  res.status(404).json({ error: "Not found" });
-});
+  // 404 handler
+  app.use((req, res) => {
+    res.status(404).json({ error: "Not found" });
+  });
 
-// Error handler
-app.use((err, req, res, next) => {
-  console.error("Server error:", err);
-  res.status(500).json({ error: "Internal server error" });
-});
+  // Error handler
+  app.use((err, req, res, next) => {
+    console.error("Server error:", err);
+    res.status(500).json({ error: "Internal server error" });
+  });
 
+  return app;
+}
+
+const app = createApp();
 export default app;

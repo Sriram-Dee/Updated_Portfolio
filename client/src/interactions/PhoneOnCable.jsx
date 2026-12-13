@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { subscribeHeroSeatedVisibility } from "@/descent/useDescentChoreography";
 import { getInitials } from "../utils/helpers";
 import {
   PHONE_PHYSICS_DEFAULTS,
@@ -30,6 +31,7 @@ export function PhoneOnCable({
   anchorY = 24,
   width = 240,
   height = 240,
+  heroDetachControlled = false,
   className = "",
 }) {
   const wrapperRef = useRef(null);
@@ -40,6 +42,7 @@ export function PhoneOnCable({
   const rafIdRef = useRef(null);
   const lastTimeRef = useRef(null);
   const isInViewRef = useRef(true);
+  const isHeroSeatedRef = useRef(true);
   const reducedMotionRef = useRef(prefersReducedMotion());
   const dragOriginRef = useRef(null);
   const activePointerIdRef = useRef(null);
@@ -93,6 +96,7 @@ export function PhoneOnCable({
     if (
       reducedMotionRef.current ||
       !isInViewRef.current ||
+      !isHeroSeatedRef.current ||
       document.hidden ||
       rafIdRef.current !== null
     ) {
@@ -100,7 +104,12 @@ export function PhoneOnCable({
     }
 
     const tick = (now) => {
-      if (reducedMotionRef.current || !isInViewRef.current || document.hidden) {
+      if (
+        reducedMotionRef.current ||
+        !isInViewRef.current ||
+        !isHeroSeatedRef.current ||
+        document.hidden
+      ) {
         stopLoop();
         return;
       }
@@ -184,6 +193,28 @@ export function PhoneOnCable({
       observer?.disconnect();
     };
   }, [resetToRestPose, startLoop, stopLoop]);
+
+  useEffect(() => {
+    if (!heroDetachControlled) {
+      isHeroSeatedRef.current = true;
+      return undefined;
+    }
+
+    return subscribeHeroSeatedVisibility(({ visible }) => {
+      isHeroSeatedRef.current = Boolean(visible);
+      if (wrapperRef.current) {
+        wrapperRef.current.dataset.heroDetached = visible ? "false" : "true";
+      }
+      if (!visible) {
+        stateRef.current.isDragging = false;
+        dragOriginRef.current = null;
+        activePointerIdRef.current = null;
+        stopLoop();
+      } else if (!stateRef.current.settled && !reducedMotionRef.current) {
+        startLoop();
+      }
+    });
+  }, [heroDetachControlled, startLoop, stopLoop]);
 
   const updateDragPosition = useCallback(
     (clientX, clientY) => {

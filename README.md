@@ -1,14 +1,14 @@
 # Portfolio V3
 
-An interactive, scroll-driven developer portfolio built with React 19, Vite, Tailwind CSS 4, GSAP ScrollTrigger, and procedural Web Audio SFX. Inspired by Sky Portfolio's character-led descent narrative, the site transitions from an open studio workstation horizon down through developer stack strata to a launchpad contact console and Flappy Rocket footer arcade while preserving full admin editability.
+An interactive, scroll-driven developer portfolio built with React 19, Vite, Tailwind CSS 4, GSAP ScrollTrigger, and procedural Web Audio SFX. Features a custom illustrated character likeness that sits inside the atmospheric Sky Hero behind giant edge-to-edge typography, leaps out of an empty leather swivel chair across parabolic section ledges with staggered scroll entrances, executes a 3-point Superhero Landing -> calm standing Idle on the Footer Touchdown Pad, and runs full-width in a Chrome-Dino style endless runner track while preserving full admin editability.
 
 ## Features
 
-- **Character-Led Stack Descent** — `GSAP` + `ScrollTrigger` choreography guides a 7-pose developer character from the `#hero` desk horizon through frontend, tooling, API, database, and cloud strata down to the `#footer` launchpad.
-- **Immersive Parallax & Cursor Interaction** — CSS `--sy` multi-plane parallax layers, sticky desktop elevation rail (`ParallaxRail`), 3D mouse-tilted stage & showcase frames, and desktop targeting cursor (`MagneticCursor`).
-- **Procedural Web Audio SFX** — Zero-asset `Web Audio API` synth (`soundEngine.js`) providing cable-pluck physics ticks, modal sweeps, stratum chimes, skill filter ticks, and Flappy Rocket thrust/score/crash arcade effects with a persistent mute toggle in the navbar.
+- **Custom Likeness & Multi-Stage Descent** — `GSAP` + `ScrollTrigger` choreography launches Sriram out of the Hero chair (`chair-empty.webp`), arcs across section ledges (`fall-1..4`), triggers repeatable `ScrollTrigger` staggers across cards/lists, and lands with a 3-point Superhero Landing (`landed.webp` + shockwave) morphing cleanly into standing Idle (`idle.webp`) on the Footer Touchdown Pad.
+- **Immersive Sky & Multi-Plane Parallax** — Floating glass pill navbar, drifting sky clouds, giant typography depth layer (`<h1>`), per-section `[data-parallax-depth]` index watermarks, and ultrawide (`2xl+`) elevation telemetry (`ParallaxRail`).
+- **Procedural Web Audio SFX** — Zero-asset `Web Audio API` synth (`soundEngine.js`) providing cable-pluck physics ticks, modal sweeps, stratum chimes, superhero landing impact sub-thud, and Character Runner jump/milestone/crash effects with a persistent mute toggle in the navbar and footer.
 - **60/30/10 Dual-Mode Theme Engine** — 5 curated WCAG AA light/dark presets (`Midnight Cyan` default, `Carbon Ember`, `Slate Mint`, `Paper Ink`, `Nordic Forest`) with live custom palette editor and contrast checker.
-- **Interactive Physics & Arcade** — Pointer/keyboard/touch `PhoneOnCable` spring pendulum in `#hero` and canvas-based `FlappyRocket` in `#footer` with local best-score persistence.
+- **Interactive Physics & Full-Width Character Runner** — Pointer/keyboard/touch `PhoneOnCable` spring pendulum anchored to the seated hand in `#hero`, paired with a full-width canvas Chrome-Dino `CharacterRunner` in `#footer` (`run1`/`run2`/`jump`/`duck` sprites) with local best-score persistence.
 - **Hardened Admin CMS & Security** — `httpOnly; SameSite=Lax` 2-hour JWT cookie auth, Zod validation schemas, `helmet` CSP with dynamic inline-script SHA-256 hashes, upload MIME/magic-byte allowlist, and rate limiting.
 
 ## Tech Stack
@@ -25,11 +25,11 @@ portfolio_v3/
 │   ├── index.js            # Express API + Vercel serverless entrypoint & CSP
 │   └── schema.js           # Strict Zod V3 validation schemas
 ├── client/
-│   ├── public/images/character/  # 7 RGBA WebP character poses + mobile LCP variant
+│   ├── public/images/character/  # RGBA WebP descent poses, idle & CharacterRunner frames
 │   ├── src/
 │   │   ├── app/            # PortfolioContext (SWR), PortfolioShell, router
 │   │   ├── descent/        # DescentStage, HeroCharacterSlot, ParallaxRail, StackLayer
-│   │   ├── interactions/   # PhoneOnCable, FlappyRocket, MagneticCursor, soundEngine
+│   │   ├── interactions/   # PhoneOnCable, CharacterRunner, MagneticCursor, soundEngine
 │   │   ├── sections/       # Hero, About, Skills, Projects, ProjectOverlay, Experience, Education, Honors, Contact, Footer
 │   │   ├── theme/          # Presets, contrast checker, token computation, ThemeProvider
 │   │   └── pages/          # Login & Admin CMS dashboard

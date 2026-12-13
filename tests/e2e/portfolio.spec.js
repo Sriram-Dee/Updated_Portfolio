@@ -227,7 +227,7 @@ test.describe("Portfolio V3 E2E, Responsive & Accessibility", () => {
     });
   }
 
-  test("mobile 390px flow: touch targets >= 44px, scroll through sections, tap-to-call, Flappy Rocket, and contact form", async ({
+  test("mobile 390px flow: touch targets >= 44px, scroll through sections, tap-to-call, Character Runner, and contact form", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -261,16 +261,16 @@ test.describe("Portfolio V3 E2E, Responsive & Accessibility", () => {
       page.locator('#contact [aria-live="polite"]'),
     ).toContainText(/sent|received|thank/i);
 
-    // Flappy Rocket visible in footer and Start button >= 44x44
+    // Large Footer Touchdown Pad + Launch Runner flow
     const footer = page.locator("#footer");
     await footer.scrollIntoViewIfNeeded();
-    const startBtn = footer.getByRole("button", { name: /start/i });
+    const startBtn = footer.getByTestId("launch-runner-btn");
     await expect(startBtn).toBeVisible();
     const startBox = await startBtn.boundingBox();
     expect(startBox.width).toBeGreaterThanOrEqual(44);
     expect(startBox.height).toBeGreaterThanOrEqual(44);
     await startBtn.click();
-    await expect(footer.getByRole("button", { name: /restart|pause|resume/i })).toBeAttached();
+    await expect(footer.getByRole("button", { name: /jump|play again/i })).toBeVisible();
   });
 
   test("project postcard opens /projects/:id overlay, Escape restores focus & scroll, /projects filters tags, and theme toggle persists", async ({

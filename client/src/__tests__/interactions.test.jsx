@@ -1,18 +1,19 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  BEST_SCORE_STORAGE_KEY,
-  FlappyRocket,
+  RUNNER_BEST_SCORE_KEY,
+  CharacterRunner,
   PhoneOnCable,
   PHONE_PHYSICS_DEFAULTS,
   applyImpulse,
-  applyRocketThrust,
   clampToCableReach,
   computeCablePath,
-  createFlappyState,
+  createRunnerState,
   createSpringState,
-  startFlappyRun,
-  stepFlappyEngine,
+  duckRunner,
+  jumpRunner,
+  startRunner,
+  stepRunnerEngine,
   stepSpringPhysics,
 } from "../interactions";
 
@@ -35,6 +36,8 @@ function createCanvasContextMock() {
     clearRect: vi.fn(),
     fillRect: vi.fn(),
     strokeRect: vi.fn(),
+    rect: vi.fn(),
+    drawImage: vi.fn(),
     beginPath: vi.fn(),
     closePath: vi.fn(),
     moveTo: vi.fn(),
@@ -59,46 +62,32 @@ function createCanvasContextMock() {
   };
 }
 
-describe("flappyEngine", () => {
+describe("runnerEngine", () => {
   beforeEach(() => {
     localStorage.clear();
   });
 
   it("initializes in idle state and loads persisted best score from localStorage", () => {
-    localStorage.setItem(BEST_SCORE_STORAGE_KEY, "7");
-    const state = createFlappyState({ width: 360, height: 240 });
+    localStorage.setItem(RUNNER_BEST_SCORE_KEY, "42");
+    const state = createRunnerState({ width: 920, height: 240 });
     expect(state.status).toBe("idle");
     expect(state.score).toBe(0);
-    expect(state.bestScore).toBe(7);
+    expect(state.bestScore).toBe(42);
   });
 
-  it("increments score by 1 when rocket passes gap midpoint and persists best score", () => {
-    const state = createFlappyState({ width: 360, height: 240 });
-    startFlappyRun(state);
+  it("advances runner distance score and persists bestScore on steps", () => {
+    const state = createRunnerState({ width: 920, height: 240 });
+    startRunner(state);
     expect(state.status).toBe("playing");
 
-    // Place an obstacle just ahead of rocket center, safe vertically
-    state.rocket.vy = 0;
-    state.obstacles = [
-      {
-        x: state.rocket.x - 10,
-        width: 44,
-        gapY: state.rocket.y,
-        gapHeight: 110,
-        passed: false,
-      },
-    ];
-
-    // Advance enough for obstacle midpoint to pass rocket.x (115 px/s * 0.128s = 14.72px > 12px)
-    stepFlappyEngine(state, 0.032);
-    stepFlappyEngine(state, 0.032);
-    stepFlappyEngine(state, 0.032);
-    stepFlappyEngine(state, 0.032);
+    state.obstacles = [];
+    for (let i = 0; i < 12; i += 1) {
+      stepRunnerEngine(state, 0.032);
+    }
 
     expect(state.status).toBe("playing");
-    expect(state.score).toBe(1);
-    expect(state.bestScore).toBe(1);
-    expect(localStorage.getItem(BEST_SCORE_STORAGE_KEY)).toBe("1");
+    expect(state.score).toBeGreaterThan(0);
+    expect(Number(localStorage.getItem(RUNNER_BEST_SCORE_KEY))).toBe(state.score);
   });
 
   it("handles localStorage errors gracefully without throwing", () => {
@@ -113,79 +102,77 @@ describe("flappyEngine", () => {
         throw new Error("Quota exceeded");
       });
 
-    const state = createFlappyState({ width: 360, height: 240 });
+    const state = createRunnerState();
     expect(state.bestScore).toBe(0);
-    startFlappyRun(state);
-    state.obstacles = [
-      {
-        x: state.rocket.x - 24,
-        width: 44,
-        gapY: state.rocket.y,
-        gapHeight: 120,
-        passed: false,
-      },
-    ];
-    expect(() => stepFlappyEngine(state, 0.02)).not.toThrow();
+    startRunner(state);
+    expect(() => stepRunnerEngine(state, 0.03)).not.toThrow();
 
     spy.mockRestore();
     setSpy.mockRestore();
   });
 
-  it("ends run on obstacle collision and floor/ceiling collision", () => {
-    const state = createFlappyState({ width: 360, height: 240 });
-    startFlappyRun(state);
+  it("ends run on obstacle collision and ignores collisions while ducking under high drones", () => {
+    const state = createRunnerState();
+    startRunner(state);
     state.obstacles = [
       {
-        x: state.rocket.x - 10,
-        width: 44,
-        gapY: 220, // rocket at ~120 hits top pipe
-        gapHeight: 60,
+        kind: "stack",
+        label: "404",
+        x: state.player.x - 10,
+        yBottom: state.groundY,
+        width: 30,
+        height: 44,
         passed: false,
       },
     ];
 
-    stepFlappyEngine(state, 0.016);
+    stepRunnerEngine(state, 0.016);
     expect(state.status).toBe("gameover");
 
-    const floorState = createFlappyState({ width: 360, height: 240 });
-    startFlappyRun(floorState);
-    floorState.rocket.y = 240;
-    stepFlappyEngine(floorState, 0.016);
-    expect(floorState.status).toBe("gameover");
+    const duckState = createRunnerState();
+    startRunner(duckState);
+    duckRunner(duckState, true);
+    duckState.obstacles = [
+      {
+        kind: "drone",
+        label: "BUG",
+        x: duckState.player.x - 10,
+        yBottom: duckState.groundY - 54,
+        width: 48,
+        height: 28,
+        passed: false,
+        wingPhase: 0,
+      },
+    ];
+    stepRunnerEngine(duckState, 0.016);
+    expect(duckState.status).toBe("playing");
   });
 
-  it("applies upward thrust only when playing and clamps dt spikes", () => {
-    const state = createFlappyState({ width: 360, height: 240 });
-    expect(applyRocketThrust(state)).toBe(false);
+  it("jumps only when grounded, fast-falls on duck, and clamps dt spikes", () => {
+    const state = createRunnerState();
+    expect(jumpRunner(state)).toBe(false);
 
-    startFlappyRun(state);
-    const startY = state.rocket.y;
-    expect(applyRocketThrust(state)).toBe(true);
-    expect(state.rocket.vy).toBeLessThan(0);
+    startRunner(state);
+    expect(jumpRunner(state)).toBe(true);
+    expect(jumpRunner(state)).toBe(false);
+    expect(state.player.vy).toBeLessThan(0);
 
-    // Passing a huge dt (e.g. 5 seconds) should be clamped so rocket doesn't teleport off screen
-    stepFlappyEngine(state, 5);
-    expect(Math.abs(state.rocket.y - startY)).toBeLessThan(40);
+    const startY = state.player.y;
+    stepRunnerEngine(state, 5); // clamped to 0.032s
+    expect(Math.abs(state.player.y - startY)).toBeLessThan(40);
   });
 });
 
-describe("FlappyRocket component", () => {
+describe("CharacterRunner component", () => {
   let observers;
   let rafQueue;
   let originalGetContext;
-  let hiddenValue;
 
   beforeEach(() => {
     localStorage.clear();
     mockMatchMedia(false);
     observers = [];
     rafQueue = [];
-    hiddenValue = false;
-
-    Object.defineProperty(document, "hidden", {
-      configurable: true,
-      get: () => hiddenValue,
-    });
 
     globalThis.IntersectionObserver = class MockIntersectionObserver {
       constructor(callback) {
@@ -224,31 +211,23 @@ describe("FlappyRocket component", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders Start button, accessible description, and aria-live status region", () => {
-    render(<FlappyRocket />);
+  it("renders Start Run, Duck controls >= 44px, score display, and runner canvas", () => {
+    render(<CharacterRunner />);
 
-    const startBtn = screen.getByRole("button", { name: /start/i });
-    expect(startBtn).toBeInTheDocument();
-
-    const canvas = screen.getByLabelText(/flappy rocket game/i);
-    expect(canvas).toHaveAttribute("aria-describedby");
-    const descId = canvas.getAttribute("aria-describedby");
-    expect(document.getElementById(descId)).toHaveTextContent(/space/i);
-
-    const liveRegion = screen.getByRole("status");
-    expect(liveRegion).toHaveAttribute("aria-live", "polite");
-    expect(liveRegion).toHaveTextContent(/ready/i);
+    const slot = screen.getByTestId("character-runner-slot");
+    expect(slot).toHaveAttribute("data-status", "idle");
+    const startBtn = screen.getByRole("button", { name: /start run/i });
+    const duckBtn = screen.getByRole("button", { name: /duck/i });
+    expect(startBtn.className).toContain("min-h-[44px]");
+    expect(duckBtn.className).toContain("min-h-[44px]");
+    expect(screen.getByTestId("runner-score-display")).toHaveTextContent("00000");
   });
 
-  it("starts run, handles Space and ArrowUp thrust with preventDefault, and restarts after gameover", () => {
+  it("starts run on Space / click, handles ArrowDown duck with preventDefault, and pauses off-screen", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    render(<FlappyRocket />);
+    render(<CharacterRunner />);
 
-    fireEvent.click(screen.getByRole("button", { name: /start/i }));
-    expect(screen.getByRole("status")).toHaveTextContent(/playing/i);
-
-    const canvas = screen.getByLabelText(/flappy rocket game/i);
-
+    const slot = screen.getByTestId("character-runner-slot");
     const spaceEvent = new KeyboardEvent("keydown", {
       key: " ",
       code: "Space",
@@ -256,81 +235,40 @@ describe("FlappyRocket component", () => {
       cancelable: true,
     });
     act(() => {
-      canvas.dispatchEvent(spaceEvent);
+      slot.dispatchEvent(spaceEvent);
     });
     expect(spaceEvent.defaultPrevented).toBe(true);
+    expect(slot).toHaveAttribute("data-status", "playing");
+    expect(rafQueue.length).toBeGreaterThan(0);
 
-    const upEvent = new KeyboardEvent("keydown", {
-      key: "ArrowUp",
-      code: "ArrowUp",
+    const downEvent = new KeyboardEvent("keydown", {
+      key: "ArrowDown",
+      code: "ArrowDown",
       bubbles: true,
       cancelable: true,
     });
     act(() => {
-      canvas.dispatchEvent(upEvent);
+      slot.dispatchEvent(downEvent);
     });
-    expect(upEvent.defaultPrevented).toBe(true);
-
-    // Step animation frames until gravity drops rocket to floor (gameover)
-    act(() => {
-      for (let i = 0; i < 60 && rafQueue.length > 0; i += 1) {
-        const next = rafQueue.shift();
-        next.cb(1000 + i * 30);
-      }
-    });
-
-    expect(screen.getByRole("button", { name: /restart/i })).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent(/game over/i);
-    expect(fetchSpy).not.toHaveBeenCalled();
-  });
-
-  it("auto-pauses when document.hidden becomes true and offers Resume", () => {
-    render(<FlappyRocket />);
-    fireEvent.click(screen.getByRole("button", { name: /start/i }));
-    expect(rafQueue.length).toBeGreaterThan(0);
-
-    act(() => {
-      hiddenValue = true;
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
-
-    expect(rafQueue.length).toBe(0);
-    expect(screen.getByRole("status")).toHaveTextContent(/paused/i);
-    const resumeBtn = screen.getByRole("button", { name: /resume/i });
-    expect(resumeBtn).toBeInTheDocument();
-
-    act(() => {
-      hiddenValue = false;
-      fireEvent.click(resumeBtn);
-    });
-    expect(screen.getByRole("status")).toHaveTextContent(/playing/i);
-    expect(rafQueue.length).toBeGreaterThan(0);
-  });
-
-  it("auto-pauses when IntersectionObserver reports off-screen", () => {
-    render(<FlappyRocket />);
-    fireEvent.click(screen.getByRole("button", { name: /start/i }));
-    expect(rafQueue.length).toBeGreaterThan(0);
+    expect(downEvent.defaultPrevented).toBe(true);
 
     act(() => {
       observers.forEach((obs) => obs.trigger(false));
     });
-
     expect(rafQueue.length).toBe(0);
-    expect(screen.getByRole("status")).toHaveTextContent(/paused/i);
-    expect(screen.getByRole("button", { name: /resume/i })).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("respects prefers-reduced-motion: reduce (manual start, remains playable)", () => {
     mockMatchMedia(true);
-    render(<FlappyRocket />);
+    render(<CharacterRunner />);
 
-    // Does not auto-start
     expect(rafQueue.length).toBe(0);
-    expect(screen.getByRole("button", { name: /start/i })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: /start/i }));
-    expect(screen.getByRole("status")).toHaveTextContent(/playing/i);
+    fireEvent.click(screen.getByRole("button", { name: /start run/i }));
+    expect(screen.getByTestId("character-runner-slot")).toHaveAttribute(
+      "data-status",
+      "playing"
+    );
     expect(rafQueue.length).toBeGreaterThan(0);
   });
 });

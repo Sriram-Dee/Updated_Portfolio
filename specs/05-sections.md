@@ -99,11 +99,11 @@ The Contact section sits in the `launchpad` stack layer and provides an accessib
 ---
 
 ### R-SC-10: Section 9 — `Footer` (`<footer>`)
-The Footer completes the `launchpad` layer with social links, live sites, copyright, light/dark theme toggle, and the lazy-loaded Flappy Rocket game slot.
+The Footer completes the `launchpad` layer with the large Superhero Touchdown Pad (`landed.webp` -> `idle.webp`), social links, copyright, light/dark theme toggle, SFX toggle, and the preloaded lazy full-width `CharacterRunner` track (revealed when clicking `Start Run · Jump Into Track`, omitting `Live sites`).
 
-- **AC-SC-10.1:** WHEN `<footer>` renders THE SYSTEM SHALL display social links, a `"Live sites"` row rendering `links.website_1` and `links.website_2` (validated `https:` URLs with `rel="noopener noreferrer"`), a dynamic copyright notice (`© {currentYear} {profile.name}`), and an accessible light/dark theme toggle button.
-- **AC-SC-10.2:** WHEN `<footer>` renders THE SYSTEM SHALL NOT display the archived `links.other_portfolio` or `profile.other_portfolio` placeholder URL.
-- **AC-SC-10.3:** WHEN `<footer>` mounts THE SYSTEM SHALL render the lazy-loaded `FlappyRocket` component (`React.lazy` + `Suspense` fallback) inside the launchpad slot so game code does not inflate the initial JS bundle.
+- **AC-SC-10.1:** WHEN `<footer>` renders THE SYSTEM SHALL display the Touchdown Pad (`landed`/`idle` transition), GitHub/LinkedIn social links, a dynamic copyright notice (`© {currentYear} {profile.name}`), SFX toggle, and an accessible light/dark theme toggle button without `"Live sites"`.
+- **AC-SC-10.2:** WHEN `<footer>` renders THE SYSTEM SHALL NOT display `"Live sites"`, `links.website_1/2`, or the archived `links.other_portfolio` / `profile.other_portfolio` URLs.
+- **AC-SC-10.3:** WHEN `<footer>` mounts THE SYSTEM SHALL preload the lazy `CharacterRunner` chunk (`React.lazy` + `Suspense`) hidden off-track until the visitor clicks `Start Run · Jump Into Track`.
 
 ---
 

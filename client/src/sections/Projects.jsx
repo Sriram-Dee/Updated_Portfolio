@@ -1,42 +1,21 @@
-import { useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Calendar,
-  ExternalLink,
-  Github,
-} from "lucide-react";
-import { playTick, playWhoosh } from "@/interactions/soundEngine";
+import { ArrowUpRight, FolderGit2, Layers, Sparkles } from "lucide-react";
 import { buildCloudinarySrcSet, optimizeImage } from "./shared/optimizeImage";
-import { sanitizeExternalUrl } from "./shared/urlUtils";
+import { playTick, playWhoosh } from "@/interactions/soundEngine";
 
-const SCROLL_RESTORE_KEY = "portfolio-v3-project-scroll";
-
-function slugifyId(value, fallbackIndex) {
-  if (typeof value === "string" && value.trim()) {
-    const slug = value
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "");
-    if (slug) return slug;
-  }
-  return `project-${fallbackIndex}`;
+function getSafeExcerpt(project) {
+  const rawSummary =
+    typeof project?.summary === "string" ? project.summary.trim() : "";
+  if (rawSummary) return rawSummary;
+  const rawDesc =
+    typeof project?.description === "string" ? project.description : "";
+  const cleaned = rawDesc.replace(/•/g, " ").replace(/\s+/g, " ").trim();
+  if (!cleaned) return "Explore architecture details, tech stack, and build notes.";
+  if (cleaned.length <= 160) return cleaned;
+  return `${cleaned.slice(0, 157).trimEnd()}...`;
 }
 
-function getProjectId(project, fallbackIndex = 0) {
-  if (
-    project &&
-    (typeof project.id === "string" || typeof project.id === "number") &&
-    String(project.id).trim() !== ""
-  ) {
-    return String(project.id).trim();
-  }
-  return slugifyId(project?.name || project?.title, fallbackIndex);
-}
-
-function normalizeTechnologies(technologies) {
+function getTechList(technologies) {
   if (Array.isArray(technologies)) {
     return technologies
       .map((item) => (typeof item === "string" ? item.trim() : ""))
@@ -51,81 +30,25 @@ function normalizeTechnologies(technologies) {
   return [];
 }
 
-function getProjectSummary(project) {
-  if (typeof project?.summary === "string" && project.summary.trim()) {
-    return project.summary.trim();
-  }
-  if (typeof project?.description !== "string") {
-    return "";
-  }
-  const plain = project.description
-    .replace(/•/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (plain.length <= 160) return plain;
-  return `${plain.slice(0, 159).trimEnd()}…`;
+function selectFeaturedProjects(projects = []) {
+  if (!Array.isArray(projects)) return [];
+  const enabled = projects.filter((p) => p && p.enabled !== false);
+  const sortAsc = (a, b) =>
+    (Number.isFinite(Number(a?.sortOrder)) ? Number(a.sortOrder) : 999) -
+    (Number.isFinite(Number(b?.sortOrder)) ? Number(b.sortOrder) : 999);
+
+  const featured = enabled.filter((p) => p.featured === true).sort(sortAsc);
+  if (featured.length >= 3) return featured.slice(0, 3);
+
+  const selectedIds = new Set(featured.map((p) => p.id));
+  const backfill = enabled
+    .filter((p) => !selectedIds.has(p.id))
+    .sort(sortAsc)
+    .slice(0, 3 - featured.length);
+
+  return [...featured, ...backfill];
 }
 
-function selectFeaturedProjects(rawProjects, maxCount = 3) {
-  if (!Array.isArray(rawProjects)) return [];
-
-  const enabledEntries = rawProjects
-    .map((project, originalIndex) => ({
-      project,
-      originalIndex,
-      sortOrder:
-        typeof project?.sortOrder === "number" &&
-        Number.isFinite(project.sortOrder)
-          ? project.sortOrder
-          : originalIndex,
-    }))
-    .filter(
-      ({ project }) =>
-        project && typeof project === "object" && project.enabled !== false
-    );
-
-  const bySortOrder = (a, b) => {
-    if (a.sortOrder !== b.sortOrder) {
-      return a.sortOrder - b.sortOrder;
-    }
-    return a.originalIndex - b.originalIndex;
-  };
-
-  const featured = enabledEntries
-    .filter(({ project }) => project.featured === true)
-    .sort(bySortOrder)
-    .slice(0, maxCount);
-
-  if (featured.length >= maxCount) {
-    return featured;
-  }
-
-  const remainingSlots = maxCount - featured.length;
-  const nonFeatured = enabledEntries
-    .filter(({ project }) => project.featured !== true)
-    .sort(bySortOrder)
-    .slice(0, remainingSlots);
-
-  return [...featured, ...nonFeatured];
-}
-
-function persistScrollState(scrollY, from, returnFocusId) {
-  try {
-    if (typeof window !== "undefined" && window.sessionStorage) {
-      window.sessionStorage.setItem(
-        SCROLL_RESTORE_KEY,
-        JSON.stringify({ scrollY, from, returnFocusId })
-      );
-    }
-  } catch {
-    // Ignore storage errors in restricted environments
-  }
-}
-
-/**
- * Projects section (`#work`) rendered inside PortfolioShell's `<section id="work">`.
- * Displays up to 3 featured projects (backfilled by lowest sortOrder) and a link to `/projects`.
- */
 export default function Projects({
   projects,
   data,
@@ -133,431 +56,264 @@ export default function Projects({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const list = Array.isArray(projects)
+    ? projects
+    : Array.isArray(data?.projects)
+      ? data.projects
+      : [];
 
-  const rawProjects = projects ?? data?.projects ?? [];
-  const enabledCount = Array.isArray(rawProjects)
-    ? rawProjects.filter(
-        (p) => p && typeof p === "object" && p.enabled !== false
-      ).length
-    : 0;
-  const featuredEntries = selectFeaturedProjects(rawProjects, 3);
+  const showcase = selectFeaturedProjects(list);
+  const totalCount = list.filter((p) => p && p.enabled !== false).length;
 
-  useEffect(() => {
-    const state = location.state;
-    if (!state) return;
-
-    if (typeof state.restoreScrollY === "number" && typeof window !== "undefined") {
-      window.scrollTo(0, state.restoreScrollY);
-    }
-    if (typeof state.returnFocusId === "string" && state.returnFocusId) {
-      const target = document.getElementById(state.returnFocusId);
-      if (target && typeof target.focus === "function") {
-        try {
-          target.focus({ preventScroll: true });
-        } catch {
-          target.focus();
-        }
-      }
-    }
-  }, [location.state]);
-
-  const handleOpenProject = (projectId) => {
+  const openProjectOverlay = (projectId) => {
     playWhoosh("open");
-    const scrollY = typeof window !== "undefined" ? window.scrollY : 0;
-    const returnFocusId = `project-card-${projectId}`;
-    const from = location.pathname || "/";
-    persistScrollState(scrollY, from, returnFocusId);
-
-    navigate(`/projects/${encodeURIComponent(projectId)}`, {
+    navigate(`/projects/${projectId}`, {
       state: {
-        scrollY,
-        from,
-        returnFocusId,
+        scrollY: typeof window !== "undefined" ? window.scrollY : 0,
+        from: location.pathname || "/",
+        triggerProjectId: projectId,
       },
     });
   };
 
-  const handleCardPointerMove = (event) => {
-    if (typeof window === "undefined") return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    if (window.matchMedia?.("(pointer: coarse)").matches) return;
-    const card = event.currentTarget;
-    const rect = card.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const nx = (event.clientX - rect.left) / rect.width - 0.5;
-    const ny = (event.clientY - rect.top) / rect.height - 0.5;
-    card.style.transform = `perspective(1100px) rotateY(${(nx * 5).toFixed(2)}deg) rotateX(${(-ny * 4.5).toFixed(2)}deg) translateY(-4px)`;
-  };
-
-  const resetCardTilt = (event) => {
-    event.currentTarget.style.transform = "";
-  };
-
   return (
-    <div className="container py-20 md:py-28 lg:pr-44 xl:pr-52">
+    <div className="container relative mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 md:pr-28 lg:pr-36">
+      {/* Parallax Index Watermark */}
       <div
-        className="mb-12 flex flex-wrap items-end justify-between gap-4 border-b pb-8"
-        style={{ borderColor: "var(--color-border)" }}
+        aria-hidden="true"
+        data-parallax-depth="0.4"
+        className="pointer-events-none select-none absolute -top-2 right-4 sm:right-10 font-display text-[5rem] sm:text-[9rem] leading-none opacity-[0.06]"
+        style={{ color: "var(--color-text-primary)" }}
       >
-        <div>
-          <p className="editorial-index mb-3">03 / API Layer · Selected Work</p>
-          <h2 id={headingId} className="editorial-h2 text-primary">
-            Featured Projects
-          </h2>
-        </div>
+        03
+      </div>
 
-        {enabledCount > 0 && (
+      <div
+        aria-hidden="true"
+        data-landing-ledge="work"
+        className="section-ledge-line mb-10 h-[2px] w-full rounded-full"
+      />
+
+      <div data-stagger-group="work" className="space-y-10">
+        <div
+          data-stagger-item
+          className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
+        >
+          <div className="space-y-2 max-w-2xl">
+            <span
+              className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em]"
+              style={{
+                backgroundColor: "var(--color-secondary)",
+                borderColor: "var(--color-border)",
+                color: "var(--color-accent)",
+              }}
+            >
+              <FolderGit2 size={13} aria-hidden="true" />
+              Selected Work · Stratum 03
+            </span>
+            <h2
+              id={headingId}
+              className="font-display text-3xl sm:text-5xl tracking-tight"
+              style={{ color: "var(--color-text-primary)" }}
+            >
+              Featured case studies
+            </h2>
+          </div>
+
           <Link
             to="/projects"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-semibold transition-transform duration-200 hover:-translate-y-0.5"
+            onClick={() => playTick(960)}
+            className="inline-flex min-h-[44px] w-fit items-center gap-2 rounded-full border px-5 py-2 text-sm font-semibold transition-transform hover:-translate-y-0.5"
             style={{
-              backgroundColor: "var(--color-surface)",
+              backgroundColor: "var(--color-secondary)",
               borderColor: "var(--color-border)",
               color: "var(--color-text-primary)",
             }}
           >
             <span>View all projects</span>
-            <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-          </Link>
-        )}
-      </div>
-
-      {featuredEntries.length === 0 ? (
-        <div className="studio-card rounded-2xl p-6 text-body">
-          No projects available yet.
-        </div>
-      ) : (
-        <div
-          className="grid grid-cols-1 gap-x-8 gap-y-12 border-t pt-10 lg:grid-cols-12"
-          style={{ borderColor: "var(--color-border)" }}
-        >
-          {featuredEntries.map(({ project, originalIndex }, cardIndex) => {
-            const isHeroPostcard = cardIndex === 0 && featuredEntries.length > 1;
-            const projectId = getProjectId(project, originalIndex);
-            const projectName =
-              (typeof project.name === "string" && project.name.trim()) ||
-              (typeof project.title === "string" && project.title.trim()) ||
-              "Untitled Project";
-            const summaryText = getProjectSummary(project);
-            const techList = normalizeTechnologies(project.technologies);
-            const primaryImage = Array.isArray(project.images)
-              ? optimizeImage(project.images[0], { width: 800 })
-              : "";
-            const srcSet = primaryImage
-              ? buildCloudinarySrcSet(project.images[0], [400, 800])
-              : "";
-            const safeDemoUrl = sanitizeExternalUrl(
-              project.demoUrl || project.link
-            );
-            const safeGithubUrl = sanitizeExternalUrl(project.github);
-
-            return (
-              <article
-                key={projectId}
-                onPointerMove={handleCardPointerMove}
-                onPointerLeave={resetCardTilt}
-                className={`bento-glow flex flex-col border-b pb-8 will-change-transform ${
-                  isHeroPostcard ? "lg:col-span-12" : "lg:col-span-6"
-                }`}
-                style={{ borderColor: "var(--color-border)" }}
+            {totalCount > 0 && (
+              <span
+                className="rounded-full px-2 py-0.5 font-mono text-xs"
+                style={{
+                  backgroundColor: "color-mix(in srgb, var(--color-accent) 18%, transparent)",
+                  color: "var(--color-accent)",
+                }}
               >
-                <button
-                  type="button"
-                  id={`project-card-${projectId}`}
-                  data-cursor="VIEW CASE"
-                  onMouseEnter={() => playTick(1040)}
-                  onClick={() => handleOpenProject(projectId)}
-                  className={`group flex flex-1 gap-6 text-left focus-visible:outline-2 focus-visible:outline-offset-2 ${
-                    isHeroPostcard ? "flex-col lg:grid lg:grid-cols-12 lg:items-center lg:gap-10" : "flex-col"
-                  }`}
+                {totalCount}
+              </span>
+            )}
+            <ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
+
+        {showcase.length === 0 ? (
+          <div
+            data-stagger-item
+            className="rounded-3xl border p-8 text-center"
+            style={{
+              backgroundColor: "var(--color-secondary)",
+              borderColor: "var(--color-border)",
+              color: "var(--color-text-secondary)",
+            }}
+          >
+            No featured projects configured yet.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3 md:pb-8">
+            {showcase.map((project, index) => {
+              const firstImg = Array.isArray(project.images) ? project.images[0] : "";
+              const optimizedImg = optimizeImage(firstImg, {
+                width: 640,
+                height: 400,
+                crop: "fill",
+              });
+              const srcSet = buildCloudinarySrcSet(firstImg, [400, 640, 960]);
+              const techs = getTechList(project.technologies);
+              const staggerShiftClass =
+                index === 1
+                  ? "md:translate-y-8"
+                  : index === 2
+                    ? "md:translate-y-4"
+                    : "";
+
+              return (
+                <article
+                  key={`${project.id || project.name || "proj"}-${index}`}
+                  data-stagger-item
+                  className={staggerShiftClass}
                 >
-                  <div
-                    className={`relative overflow-hidden rounded-2xl border shadow-lg ${
-                      isHeroPostcard
-                        ? "aspect-[16/10] lg:col-span-7 lg:aspect-[16/10] lg:min-h-[300px]"
-                        : "aspect-[16/10] w-full"
-                    }`}
+                  <button
+                    type="button"
+                    data-project-card-id={project.id}
+                    onClick={() => openProjectOverlay(project.id)}
+                    onMouseEnter={() => playTick(1040)}
+                    className="bento-glow group flex h-full w-full flex-col overflow-hidden rounded-3xl border text-left transition-all duration-300 hover:-translate-y-1.5"
                     style={{
-                      backgroundColor: "var(--color-surface-elevated)",
+                      backgroundColor: "var(--color-secondary)",
                       borderColor: "var(--color-border)",
                     }}
                   >
-                    {primaryImage ? (
-                      <img
-                        src={primaryImage}
-                        srcSet={srcSet || undefined}
-                        sizes={
-                          isHeroPostcard
-                            ? "(max-width: 1024px) 100vw, 700px"
-                            : "(max-width: 768px) 100vw, 520px"
-                        }
-                        width={800}
-                        height={500}
-                        loading="lazy"
-                        alt={`${projectName} preview`}
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="studio-grid-bg relative flex h-full w-full flex-col justify-between p-6">
-                        <div className="flex items-center justify-end gap-2 font-mono text-[10px] uppercase tracking-widest">
-                          <span style={{ color: "var(--color-accent)" }}>
-                            SYSTEM BLUEPRINT
-                          </span>
-                        </div>
-                        <svg
-                          viewBox="0 0 360 140"
-                          aria-hidden="true"
-                          className="my-auto h-28 w-full opacity-90"
-                        >
-                          <line
-                            x1="48"
-                            y1="70"
-                            x2="180"
-                            y2="34"
-                            stroke="var(--color-accent)"
-                            strokeWidth="1.5"
-                            strokeDasharray="4 4"
-                          />
-                          <line
-                            x1="48"
-                            y1="70"
-                            x2="180"
-                            y2="106"
-                            stroke="var(--color-border)"
-                            strokeWidth="1.5"
-                          />
-                          <line
-                            x1="180"
-                            y1="34"
-                            x2="312"
-                            y2="70"
-                            stroke="var(--color-accent)"
-                            strokeWidth="1.5"
-                          />
-                          <line
-                            x1="180"
-                            y1="106"
-                            x2="312"
-                            y2="70"
-                            stroke="var(--color-border)"
-                            strokeWidth="1.5"
-                            strokeDasharray="4 4"
-                          />
-                          <rect
-                            x="14"
-                            y="48"
-                            width="68"
-                            height="44"
-                            rx="10"
-                            fill="var(--color-surface)"
-                            stroke="var(--color-accent)"
-                            strokeWidth="1.5"
-                          />
-                          <rect
-                            x="142"
-                            y="14"
-                            width="76"
-                            height="40"
-                            rx="10"
-                            fill="var(--color-surface)"
-                            stroke="var(--color-border)"
-                            strokeWidth="1.5"
-                          />
-                          <rect
-                            x="142"
-                            y="86"
-                            width="76"
-                            height="40"
-                            rx="10"
-                            fill="var(--color-surface)"
-                            stroke="var(--color-border)"
-                            strokeWidth="1.5"
-                          />
-                          <rect
-                            x="278"
-                            y="48"
-                            width="68"
-                            height="44"
-                            rx="10"
-                            fill="var(--color-surface)"
-                            stroke="var(--color-accent)"
-                            strokeWidth="1.5"
-                          />
-                          <text
-                            x="48"
-                            y="74"
-                            textAnchor="middle"
-                            fontSize="10"
-                            fontFamily="monospace"
-                            fill="var(--color-text-primary)"
-                          >
-                            CLIENT
-                          </text>
-                          <text
-                            x="180"
-                            y="38"
-                            textAnchor="middle"
-                            fontSize="10"
-                            fontFamily="monospace"
-                            fill="var(--color-accent)"
-                          >
-                            ENGINE
-                          </text>
-                          <text
-                            x="180"
-                            y="110"
-                            textAnchor="middle"
-                            fontSize="10"
-                            fontFamily="monospace"
-                            fill="var(--color-text-secondary)"
-                          >
-                            STORE
-                          </text>
-                          <text
-                            x="312"
-                            y="74"
-                            textAnchor="middle"
-                            fontSize="10"
-                            fontFamily="monospace"
-                            fill="var(--color-text-primary)"
-                          >
-                            OUTPUT
-                          </text>
-                        </svg>
-                        <div className="flex items-center justify-between font-mono text-[11px]">
-                          <span style={{ color: "var(--color-text-secondary)" }}>
-                            ARCH // {String(cardIndex + 1).padStart(2, "0")}
-                          </span>
-                          <span style={{ color: "var(--color-accent)" }}>
-                            {techList.length || 1} MODULES
-                          </span>
-                        </div>
-                      </div>
-                    )}
-
-                    <span
-                      className="absolute top-4 left-4 rounded-full border px-3 py-1 text-[11px] font-semibold tracking-wider"
+                    <div
+                      className="relative aspect-[16/10] w-full overflow-hidden border-b"
                       style={{
-                        backgroundColor:
-                          "color-mix(in srgb, var(--color-main) 92%, transparent)",
+                        backgroundColor: "var(--color-main)",
                         borderColor: "var(--color-border)",
-                        color: "var(--color-text-primary)",
                       }}
                     >
-                      POSTCARD // {String(cardIndex + 1).padStart(2, "0")}
-                    </span>
-                  </div>
-
-                  <div
-                    className={`flex flex-1 flex-col ${
-                      isHeroPostcard ? "lg:col-span-5 lg:justify-between" : ""
-                    }`}
-                  >
-                    <div>
-                      <div className="mb-2 flex items-start justify-between gap-3">
-                        <h3 className="text-h3 text-primary group-hover:underline">
-                          {projectName}
-                        </h3>
-                        <ArrowUpRight
-                          className="mt-1 h-5 w-5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                          style={{ color: "var(--color-accent)" }}
-                          aria-hidden="true"
+                      {optimizedImg ? (
+                        <img
+                          src={optimizedImg}
+                          srcSet={srcSet || undefined}
+                          sizes="(max-width: 767px) 92vw, 30vw"
+                          alt={`${project.name} preview`}
+                          width={640}
+                          height={400}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
-                      </div>
-
-                      {project.period && (
-                        <p className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-muted">
-                          <Calendar
-                            className="h-3.5 w-3.5 shrink-0"
+                      ) : (
+                        <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-6">
+                          <Layers
+                            size={28}
+                            style={{ color: "var(--color-accent)" }}
                             aria-hidden="true"
                           />
-                          <span>{project.period}</span>
-                        </p>
+                          <span
+                            className="font-mono text-xs uppercase tracking-widest"
+                            style={{ color: "var(--color-text-muted)" }}
+                          >
+                            Case Study 0{index + 1}
+                          </span>
+                        </div>
                       )}
 
-                      {summaryText && (
-                        <p className="mb-5 line-clamp-3 text-sm leading-relaxed text-secondary sm:text-base">
-                          {summaryText}
-                        </p>
-                      )}
+                      <div className="absolute left-3 top-3 flex items-center gap-2">
+                        <span
+                          className="rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-bold backdrop-blur-md"
+                          style={{
+                            backgroundColor:
+                              "color-mix(in srgb, var(--color-main) 82%, transparent)",
+                            borderColor: "var(--color-border)",
+                            color: "var(--color-accent)",
+                          }}
+                        >
+                          0{index + 1}
+                        </span>
+                        {project.featured && (
+                          <span
+                            className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                            style={{
+                              backgroundColor: "var(--color-accent)",
+                              color: "var(--color-on-accent)",
+                            }}
+                          >
+                            <Sparkles size={11} aria-hidden="true" />
+                            Featured
+                          </span>
+                        )}
+                      </div>
                     </div>
 
-                    {techList.length > 0 && (
-                      <ul
-                        className="mt-auto flex flex-wrap gap-1.5 pt-2"
-                        aria-label={`${projectName} technologies`}
-                      >
-                        {techList.slice(0, 4).map((tech) => (
-                          <li
-                            key={tech}
-                            className="rounded-lg border px-2.5 py-1 text-xs font-medium"
-                            style={{
-                              backgroundColor: "var(--color-surface-elevated)",
-                              borderColor: "var(--color-border)",
-                              color: "var(--color-text-primary)",
-                            }}
+                    <div className="flex flex-1 flex-col justify-between gap-4 p-5 sm:p-6">
+                      <div className="space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <h3
+                            className="font-display text-xl leading-snug"
+                            style={{ color: "var(--color-text-primary)" }}
                           >
-                            {tech}
-                          </li>
-                        ))}
-                        {techList.length > 4 && (
-                          <li
-                            className="rounded-lg border px-2.5 py-1 text-xs font-medium"
-                            style={{
-                              backgroundColor: "var(--color-surface-elevated)",
-                              borderColor: "var(--color-border)",
-                              color: "var(--color-text-secondary)",
-                            }}
-                          >
-                            +{techList.length - 4}
-                          </li>
-                        )}
-                      </ul>
-                    )}
-                  </div>
-                </button>
+                            {project.name}
+                          </h3>
+                          <ArrowUpRight
+                            size={18}
+                            aria-hidden="true"
+                            className="mt-1 shrink-0 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                            style={{ color: "var(--color-accent)" }}
+                          />
+                        </div>
 
-                {(safeDemoUrl || safeGithubUrl) && (
-                  <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                    {safeDemoUrl && (
-                      <a
-                        href={safeDemoUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition hover:opacity-90"
-                        style={{
-                          backgroundColor: "var(--color-main)",
-                          borderColor: "var(--color-border)",
-                          color: "var(--color-accent)",
-                        }}
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Live Demo</span>
-                      </a>
-                    )}
-                    {safeGithubUrl && (
-                      <a
-                        href={safeGithubUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition hover:opacity-90"
-                        style={{
-                          backgroundColor: "var(--color-main)",
-                          borderColor: "var(--color-border)",
-                          color: "var(--color-text-primary)",
-                        }}
-                      >
-                        <Github className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Source</span>
-                      </a>
-                    )}
-                  </div>
-                )}
-              </article>
-            );
-          })}
-        </div>
-      )}
+                        {project.period && (
+                          <p
+                            className="font-mono text-xs"
+                            style={{ color: "var(--color-text-muted)" }}
+                          >
+                            {project.period}
+                          </p>
+                        )}
+
+                        <p
+                          className="text-sm leading-relaxed line-clamp-3"
+                          style={{ color: "var(--color-text-secondary)" }}
+                        >
+                          {getSafeExcerpt(project)}
+                        </p>
+                      </div>
+
+                      {techs.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-2">
+                          {techs.slice(0, 4).map((tech, tIdx) => (
+                            <span
+                              key={`${tech}-${tIdx}`}
+                              className="rounded-lg border px-2.5 py-1 font-mono text-[11px] font-medium"
+                              style={{
+                                backgroundColor: "var(--color-main)",
+                                borderColor: "var(--color-border)",
+                                color: "var(--color-text-secondary)",
+                              }}
+                            >
+                              {tech}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

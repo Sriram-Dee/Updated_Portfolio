@@ -200,16 +200,20 @@ export default function PortfolioShell({
   const [mountStage, setMountStage] = useState(() =>
     sectionComponents ? 4 : 0
   );
+  const hasInitialDeepLink =
+    typeof window !== "undefined" &&
+    Boolean(window.location.hash) &&
+    window.location.hash !== "#hero";
   const [descentReady, setDescentReady] = useState(() =>
-    Boolean(descentComponents)
+    Boolean(descentComponents) || hasInitialDeepLink
   );
   const [secondarySectionsReady, setSecondarySectionsReady] = useState(() =>
-    Boolean(sectionComponents)
+    Boolean(sectionComponents) || hasInitialDeepLink
   );
 
   useEffect(() => {
     if (mountStage >= 4 || typeof window === "undefined") return undefined;
-    const id = window.setTimeout(() => setMountStage((prev) => prev + 1), 24);
+    const id = window.setTimeout(() => setMountStage((prev) => prev + 1), 65);
     return () => window.clearTimeout(id);
   }, [mountStage]);
 
@@ -305,6 +309,13 @@ export default function PortfolioShell({
       return;
     }
 
+    if (targetId !== "hero" && !secondarySectionsReady) {
+      setSecondarySectionsReady(true);
+      setDescentReady(true);
+      setMountStage(4);
+      return;
+    }
+
     const target = document.getElementById(targetId);
     if (target && typeof target.scrollIntoView === "function") {
       const prefersReduced =
@@ -316,42 +327,76 @@ export default function PortfolioShell({
         block: "start",
       });
     }
-  }, [location.hash, loading, data]);
+  }, [location.hash, loading, data, secondarySectionsReady]);
 
   useEffect(() => {
     if (loading || !data || visibleSectionIds.length === 0) {
       return undefined;
     }
 
-    setActiveSection((prev) =>
-      visibleSectionIds.includes(prev) ? prev : visibleSectionIds[0]
-    );
+    const computeActiveSection = () => {
+      if (typeof window === "undefined") return;
+      const scrollTop = window.scrollY ?? window.pageYOffset ?? 0;
 
-    if (typeof IntersectionObserver === "undefined") {
-      return undefined;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible[0]?.target?.id) {
-          setActiveSection(visible[0].target.id);
+      // Always anchor Hero as active near top-of-page, and clear stale section hashes left over from prior jumps
+      if (scrollTop <= 48) {
+        setActiveSection(visibleSectionIds[0]);
+        if (
+          window.location.hash &&
+          window.location.hash !== "#hero" &&
+          typeof window.history?.replaceState === "function"
+        ) {
+          window.history.replaceState(
+            null,
+            "",
+            `${window.location.pathname}${window.location.search}`
+          );
         }
-      },
-      { rootMargin: "-35% 0px -50% 0px", threshold: [0, 0.25, 0.5] }
-    );
-
-    visibleSectionIds.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) {
-        observer.observe(el);
+        return;
       }
-    });
 
-    return () => observer.disconnect();
-  }, [loading, data, visibleSectionIds]);
+      const anchorY = (window.innerHeight || 800) * 0.36;
+      let current = visibleSectionIds[0];
+
+      for (const id of visibleSectionIds) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= anchorY) {
+          current = id;
+        } else {
+          break;
+        }
+      }
+
+      setActiveSection(current);
+    };
+
+    computeActiveSection();
+
+    let rafId = 0;
+    const handleScrollOrResize = () => {
+      if (!rafId && typeof window.requestAnimationFrame === "function") {
+        rafId = window.requestAnimationFrame(() => {
+          rafId = 0;
+          computeActiveSection();
+        });
+      } else if (!rafId) {
+        computeActiveSection();
+      }
+    };
+
+    window.addEventListener("scroll", handleScrollOrResize, { passive: true });
+    window.addEventListener("resize", handleScrollOrResize, { passive: true });
+
+    return () => {
+      if (rafId && typeof window.cancelAnimationFrame === "function") {
+        window.cancelAnimationFrame(rafId);
+      }
+      window.removeEventListener("scroll", handleScrollOrResize);
+      window.removeEventListener("resize", handleScrollOrResize);
+    };
+  }, [loading, data, visibleSectionIds, secondarySectionsReady, mountStage]);
 
   if (loading && !data) {
     return <PortfolioSkeleton />;
@@ -402,7 +447,11 @@ export default function PortfolioShell({
       <main id="main-content" tabIndex={-1} className="relative outline-none">
         {descentReady && DescentStage && (
           <Suspense fallback={null}>
-            <DescentStage visibleSections={visibleSectionIds} data={data} />
+            <DescentStage
+              visibleSections={visibleSectionIds}
+              data={data}
+              sectionsReady={secondarySectionsReady && mountStage >= 4}
+            />
           </Suspense>
         )}
 
@@ -413,12 +462,16 @@ export default function PortfolioShell({
             meta,
             sectionComponents
           );
-          const isLaunchpad = id === "contact";
-          const deferRender =
-            id !== "hero" && id !== "about" ? "below-fold-section " : "";
-          const sectionClassName = isLaunchpad
-            ? `${deferRender}relative min-h-[100dvh] w-full overflow-x-clip scroll-mt-24`
-            : `${deferRender}relative min-h-[100dvh] md:min-h-[150dvh] w-full overflow-x-clip scroll-mt-24`;
+          const isTallSection =
+            id === "work" || id === "experience";
+          const sectionClassName =
+            id === "hero"
+              ? "relative min-h-[100dvh] w-full overflow-x-clip scroll-mt-24"
+              : id === "skills"
+                ? "relative md:min-h-[105dvh] w-full overflow-x-clip scroll-mt-24"
+                : isTallSection
+                  ? "relative md:min-h-[92dvh] w-full overflow-x-clip scroll-mt-24"
+                  : "relative w-full overflow-x-clip scroll-mt-24";
 
           const renderedContent = SectionComponent ? (
             <SectionComponent
@@ -482,7 +535,7 @@ export default function PortfolioShell({
 
       <footer
         id="footer"
-        className="below-fold-section relative min-h-[50dvh] w-full overflow-x-clip border-t"
+        className="relative w-full overflow-x-clip border-t"
         style={{
           backgroundColor: "var(--color-secondary)",
           borderColor: "var(--color-border)",

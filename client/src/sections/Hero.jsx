@@ -1,415 +1,370 @@
-import { useEffect, useRef } from "react";
-import {
-  ArrowDownRight,
-  Cpu,
-  Github,
-  Linkedin,
-  Mail,
-  MapPin,
-  Sparkles,
-  Twitter,
-} from "lucide-react";
-import { HeroCharacterSlot } from "@/descent/HeroCharacterSlot";
+import { useEffect, useState } from "react";
+import { ArrowDownRight, ArrowUpRight, CodeXml } from "lucide-react";
+import HeroCharacterSlot from "@/descent/HeroCharacterSlot";
 import { PhoneOnCable } from "@/interactions/PhoneOnCable";
 import { playTick } from "@/interactions/soundEngine";
+import { useTheme } from "@/theme/ThemeProvider";
 import { buildCloudinarySrcSet, optimizeImage } from "./shared/optimizeImage";
+import { renderSafeLines } from "./shared/safeText";
 import { sanitizeExternalUrl } from "./shared/urlUtils";
-import { getInitials } from "@/utils/helpers";
 
 const DEFAULT_TAGLINE = "I build MERN apps and AI-assisted tools.";
 
-const SOCIAL_ITEMS = [
-  { key: "github", label: "GitHub", Icon: Github },
-  { key: "linkedin", label: "LinkedIn", Icon: Linkedin },
-  { key: "twitter", label: "Twitter", Icon: Twitter },
-];
+function useSafeThemeMode() {
+  try {
+    return useTheme()?.mode ?? "dark";
+  } catch {
+    return "dark";
+  }
+}
 
-const MARQUEE_ITEMS = [
-  "FULL-STACK MERN",
-  "AI-NATIVE WORKFLOWS",
-  "MODEL CONTEXT PROTOCOL",
-  "CHARACTER DESCENT",
-  "WEB AUDIO & PARALLAX",
-  "SYSTEM ARCHITECTURE",
-];
+export default function Hero({ profile = {}, data, headingId = "hero-heading" }) {
+  const mode = useSafeThemeMode();
+  const isLight = mode === "light";
 
-/**
- * Hero section (`#hero` browser layer). Open architectural studio horizon pairing
- * monumental typography on left with unboxed illuminated character workstation,
- * interactive holographic code ribbon, and spring-physics PhoneOnCable on right.
- */
-export default function Hero({ profile = {}, headingId = "hero-heading" }) {
-  const name = profile?.name || "Sriram R";
-  const title = profile?.title || "Full Stack Developer";
-  const tagline = profile?.tagline?.trim() || DEFAULT_TAGLINE;
-  const optimizedAvatar = optimizeImage(profile?.avatar, { width: 384 });
-  const avatarSrcSet = buildCloudinarySrcSet(profile?.avatar, [192, 384]);
+  const resolvedProfile =
+    profile && Object.keys(profile).length > 0 ? profile : data?.profile || {};
 
-  const stageTiltRef = useRef(null);
-  const echoTextRef = useRef(null);
+  const [mouseOffset, setMouseOffset] = useState({ x: 0, y: 0 });
+  const [heroImgFailed, setHeroImgFailed] = useState(false);
 
-  const socialLinks = SOCIAL_ITEMS.map(({ key, label, Icon }) => ({
-    key,
-    label,
-    Icon,
-    href: sanitizeExternalUrl(profile?.[key]),
-  })).filter((item) => Boolean(item.href));
+  const name = resolvedProfile?.name || "Sriram R";
+  const parts = name.trim().split(/\s+/);
+  const displayWord = parts[0] || "SRIRAM";
+  const trailingWord = parts.slice(1).join(" ");
+  const title = resolvedProfile?.title || "Software Developer & AI Engineer";
+  const rawTagline =
+    typeof resolvedProfile?.tagline === "string"
+      ? resolvedProfile.tagline.trim()
+      : "";
+  const tagline = rawTagline || DEFAULT_TAGLINE;
+  const avatarSrc = optimizeImage(resolvedProfile?.avatar, {
+    width: 240,
+    height: 240,
+    crop: "fill",
+  });
+  const avatarSrcSet = buildCloudinarySrcSet(resolvedProfile?.avatar, [
+    120,
+    240,
+    480,
+  ]);
+
+  const githubUrl = sanitizeExternalUrl(resolvedProfile?.github);
+  const linkedinUrl = sanitizeExternalUrl(resolvedProfile?.linkedin);
+  const twitterUrl = sanitizeExternalUrl(resolvedProfile?.twitter);
 
   useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-    const reducedMotion = window.matchMedia?.(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-    if (reducedMotion) return undefined;
+    setHeroImgFailed(false);
+  }, [resolvedProfile?.avatar]);
 
-    let rafId = 0;
-    const syncEchoParallax = () => {
-      rafId = 0;
-      if (!echoTextRef.current) return;
-      const offset = Math.min(56, window.scrollY * 0.16);
-      echoTextRef.current.style.transform = `translate3d(${offset * 0.4}px, ${offset * 0.25}px, 0)`;
-    };
-    const onScroll = () => {
-      if (!rafId) rafId = window.requestAnimationFrame(syncEchoParallax);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
-      window.removeEventListener("scroll", onScroll);
-    };
-  }, []);
-
-  const handleStagePointerMove = (event) => {
-    const el = stageTiltRef.current;
-    if (!el || typeof window === "undefined") return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    if (window.matchMedia?.("(pointer: coarse)").matches) return;
-
-    const rect = el.getBoundingClientRect();
+  const handleMouseMove = (event) => {
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const nx = (event.clientX - rect.left) / rect.width - 0.5;
     const ny = (event.clientY - rect.top) / rect.height - 0.5;
-    el.style.transform = `perspective(1200px) rotateY(${(nx * 6.5).toFixed(2)}deg) rotateX(${(-ny * 5.5).toFixed(2)}deg)`;
-  };
-
-  const resetStageTilt = () => {
-    if (stageTiltRef.current) {
-      stageTiltRef.current.style.transform =
-        "perspective(1200px) rotateY(0deg) rotateX(0deg)";
-    }
+    setMouseOffset({ x: nx * 18, y: ny * 12 });
   };
 
   return (
-    <div className="relative flex min-h-[100dvh] flex-col justify-between overflow-x-clip">
-      {/* Full-bleed blueprint coordinates and atmospheric horizon lighting */}
+    <div
+      onMouseMove={handleMouseMove}
+      onMouseLeave={() => setMouseOffset({ x: 0, y: 0 })}
+      className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-hidden pt-[4.5rem] pb-4 sm:pt-20 sm:pb-6"
+      style={{
+        background: isLight
+          ? "linear-gradient(180deg, #CFE6FF 0%, #E7F2FF 48%, var(--color-main) 100%)"
+          : "linear-gradient(180deg, #071024 0%, #0D1B38 50%, var(--color-main) 100%)",
+      }}
+    >
+      {/* Multi-plane Atmospheric Clouds / Stratosphere Parallax Horizon (GPU radial gradients — zero blur-filter TBT cost) */}
       <div
         aria-hidden="true"
-        className="studio-grid-bg pointer-events-none absolute inset-0 opacity-30"
-      />
-      <div
-        aria-hidden="true"
-        className="studio-spotlight pointer-events-none absolute inset-0"
-      />
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      >
+        <div
+          data-parallax-depth="0.55"
+          className="sky-cloud-slow absolute -top-8 left-[-8%] h-72 w-[64%] rounded-full"
+          style={{
+            opacity: isLight ? 0.85 : 0.28,
+            background: isLight
+              ? "radial-gradient(closest-side, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0) 100%)"
+              : "radial-gradient(closest-side, rgba(56,189,248,0.2) 0%, rgba(56,189,248,0) 100%)",
+            transform: `translate3d(${mouseOffset.x * 0.45}px, ${mouseOffset.y * 0.35}px, 0)`,
+          }}
+        />
+        <div
+          data-parallax-depth="0.7"
+          className="sky-cloud-fast absolute top-[14%] right-[-10%] h-80 w-[68%] rounded-full"
+          style={{
+            opacity: isLight ? 0.88 : 0.26,
+            background: isLight
+              ? "radial-gradient(closest-side, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0) 100%)"
+              : "radial-gradient(closest-side, rgba(251,191,36,0.14) 0%, rgba(251,191,36,0) 100%)",
+            transform: `translate3d(${mouseOffset.x * -0.55}px, ${mouseOffset.y * 0.4}px, 0)`,
+          }}
+        />
+        {/* Crisp Horizon Cloud Silhouette Band */}
+        <svg
+          viewBox="0 0 1440 340"
+          preserveAspectRatio="none"
+          className="absolute inset-x-0 bottom-[14%] h-44 w-full sm:h-64"
+          style={{ opacity: isLight ? 0.72 : 0.16 }}
+        >
+          <path
+            d="M0 240 C160 155, 290 215, 430 165 C570 115, 670 190, 840 135 C990 85, 1140 160, 1290 120 C1370 98, 1415 110, 1440 130 L1440 340 L0 340 Z"
+            fill={isLight ? "#FFFFFF" : "var(--color-accent)"}
+          />
+        </svg>
+      </div>
 
-      <div className="container relative flex flex-1 flex-col justify-center pt-20 pb-4 md:pt-28 md:pb-10">
-        <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-6">
-          {/* Left Column: Monumental Display Identity & Hairline Metadata */}
-          <div className="space-y-5 sm:space-y-7 lg:col-span-6">
-            <div className="flex flex-wrap items-center gap-4">
-              {optimizedAvatar ? (
-                <img
-                  src={optimizedAvatar}
-                  srcSet={avatarSrcSet || undefined}
-                  sizes="(max-width: 768px) 80px, 96px"
-                  width={96}
-                  height={96}
-                  loading="eager"
-                  fetchPriority="high"
-                  decoding="async"
-                  alt={`${name} portrait`}
-                  className="h-20 w-20 rounded-2xl border-2 object-cover shadow-lg sm:h-24 sm:w-24"
-                  style={{ borderColor: "var(--color-accent)" }}
+      {/* Minimal Editorial Telemetry Header Row */}
+      <div data-hero-ui="true" className="container relative z-30 flex items-center justify-between pt-2">
+        <span
+          className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.22em]"
+          style={{ color: "var(--color-text-secondary)" }}
+        >
+          <span
+            aria-hidden="true"
+            className="inline-block h-2 w-2 rounded-full animate-pulse"
+            style={{ backgroundColor: "var(--color-accent)" }}
+          />
+          Available for impactful builds
+        </span>
+
+        <span
+          className="hidden sm:inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em]"
+          style={{ color: "var(--color-text-muted)" }}
+        >
+          {resolvedProfile?.location || "India · Remote"}
+        </span>
+      </div>
+
+      {/* Main Centerpiece: Giant Edge-to-Edge Typography (z-10) Behind Seated Character (z-20) */}
+      <div className="relative z-10 my-auto flex flex-col items-center justify-center px-2 sm:px-6 py-1">
+        <div
+          data-parallax-depth="0.45"
+          className="pointer-events-none relative flex w-full items-center justify-center select-none"
+          style={{
+            transform: `translate3d(${mouseOffset.x * -0.45}px, ${mouseOffset.y * -0.25}px, 0)`,
+          }}
+        >
+          <h1
+            id={headingId}
+            aria-label={name}
+            className="font-display text-center uppercase whitespace-nowrap leading-[0.84] tracking-[-0.055em]"
+            style={{
+              fontSize: "clamp(2.8rem, min(14.5vw, 17vh), 10.5rem)",
+              color: isLight ? "#0F172A" : "var(--color-text-primary)",
+              textShadow: isLight
+                ? "0 20px 60px rgba(15, 23, 42, 0.1)"
+                : "0 20px 70px rgba(34, 211, 238, 0.14)",
+            }}
+          >
+            {displayWord}
+            {trailingWord ? (
+              <span className="ml-1.5 align-top text-[0.22em] tracking-normal opacity-80">
+                {" "}
+                {trailingWord}
+              </span>
+            ) : null}
+          </h1>
+        </div>
+
+        {/* Centered Seated Sriram Overlapping Display Typography — Scales by viewport height & width */}
+        <div
+          className="relative z-20 -mt-[min(3.6rem,6vh)] w-full flex justify-center"
+          style={{
+            transform: `translate3d(${mouseOffset.x * 0.25}px, ${mouseOffset.y * 0.18}px, 0)`,
+          }}
+        >
+          <div
+            className="relative w-full"
+            style={{ width: "min(68vw, 39vh)", maxWidth: "350px" }}
+          >
+            <HeroCharacterSlot>
+              <div className="-translate-x-1/2 -translate-y-2 pointer-events-auto">
+                <PhoneOnCable
+                  profileName={name}
+                  width={180}
+                  height={215}
+                  anchorX={90}
+                  anchorY={10}
+                  restLength={98}
+                  heroDetachControlled
                 />
-              ) : (
-                <div
-                  aria-hidden="true"
-                  className="flex h-20 w-20 items-center justify-center rounded-2xl border-2 text-xl font-bold shadow-lg sm:h-24 sm:w-24"
-                  style={{
-                    backgroundColor: "var(--color-secondary)",
-                    borderColor: "var(--color-accent)",
-                    color: "var(--color-accent)",
-                  }}
-                >
-                  {getInitials(name)}
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <span
-                  className="inline-flex items-center gap-2 font-mono text-xs font-bold tracking-[0.16em] uppercase"
-                  style={{ color: "var(--color-accent)" }}
-                >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: "var(--color-accent)" }}
-                  />
-                  <span>{title}</span>
-                </span>
-                <div
-                  className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium"
-                  style={{ color: "var(--color-text-secondary)" }}
-                >
-                  {profile?.location && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <MapPin size={13} aria-hidden="true" />
-                      <span>{profile.location}</span>
-                    </span>
-                  )}
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
-                    <Sparkles
-                      size={12}
-                      style={{ color: "var(--color-accent)" }}
-                      aria-hidden="true"
-                    />
-                    <span>SCROLL-LED DESCENT</span>
-                  </span>
-                </div>
               </div>
-            </div>
-
-            <div className="relative space-y-5">
-              {/* Architectural outline depth echo */}
-              <div
-                ref={echoTextRef}
-                aria-hidden="true"
-                className="font-display editorial-display editorial-outline pointer-events-none absolute -top-3 left-1.5 hidden select-none opacity-45 will-change-transform sm:block"
-              >
-                {name}
-              </div>
-
-              <h1
-                id={headingId}
-                className="font-display editorial-display relative"
-                style={{ color: "var(--color-text-primary)" }}
-              >
-                {name}
-              </h1>
-
-              <p
-                className="max-w-xl text-lg leading-relaxed font-medium sm:text-2xl sm:leading-snug"
-                style={{ color: "var(--color-text-secondary)" }}
-              >
-                {tagline}
-              </p>
-            </div>
-
-            {/* Minimalist Hairline Telemetry Ledger (unboxed) */}
+            </HeroCharacterSlot>
             <div
-              className="grid max-w-lg grid-cols-3 border-y py-3"
-              style={{ borderColor: "var(--color-border)" }}
-            >
-              {[
-                { label: "01 // Stack", value: "MERN + AI" },
-                { label: "02 // Protocol", value: "MCP Native" },
-                { label: "03 // Mode", value: "Spatial UI" },
-              ].map((stat, idx) => (
-                <div
-                  key={stat.label}
-                  className={idx > 0 ? "border-l pl-3 sm:pl-4" : "pr-3"}
-                  style={{ borderColor: "var(--color-border)" }}
-                >
-                  <p
-                    className="font-mono text-[10px] tracking-[0.14em] uppercase"
-                    style={{ color: "var(--color-text-muted)" }}
-                  >
-                    {stat.label}
-                  </p>
-                  <p
-                    className="mt-0.5 text-xs font-bold sm:text-sm"
-                    style={{ color: "var(--color-text-primary)" }}
-                  >
-                    {stat.value}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3.5">
-              <a
-                href="#work"
-                data-cursor="EXPLORE"
-                onMouseEnter={() => playTick(1080)}
-                onClick={() => playTick(820)}
-                className="group inline-flex min-h-[48px] items-center gap-2.5 rounded-full px-7 py-3 text-sm font-semibold shadow-md transition-transform duration-200 hover:-translate-y-0.5"
-                style={{
-                  backgroundColor: "var(--color-accent)",
-                  color: "var(--color-on-accent)",
-                }}
-              >
-                <span>View Projects</span>
-                <ArrowDownRight
-                  size={18}
-                  aria-hidden="true"
-                  className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:translate-y-0.5"
-                />
-              </a>
-
-              <a
-                href="#contact"
-                data-cursor="CONTACT"
-                onMouseEnter={() => playTick(1020)}
-                onClick={() => playTick(820)}
-                className="inline-flex min-h-[48px] items-center gap-2.5 rounded-full border px-6 py-3 text-sm font-semibold transition-transform duration-200 hover:-translate-y-0.5"
-                style={{
-                  backgroundColor: "transparent",
-                  borderColor: "var(--color-border)",
-                  color: "var(--color-text-primary)",
-                }}
-              >
-                <Mail size={16} aria-hidden="true" />
-                <span>Get in Touch</span>
-              </a>
-
-              {socialLinks.length > 0 && (
-                <div className="flex items-center gap-2 pl-1">
-                  {socialLinks.map(({ key, label, Icon, href }) => (
-                    <a
-                      key={key}
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`${label} profile`}
-                      onMouseEnter={() => playTick(1160)}
-                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border transition-transform duration-200 hover:-translate-y-0.5"
-                      style={{
-                        backgroundColor: "transparent",
-                        borderColor: "var(--color-border)",
-                        color: "var(--color-text-primary)",
-                      }}
-                    >
-                      <Icon size={18} aria-hidden="true" />
-                    </a>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Right Column: Open Atmospheric Studio Horizon + Illuminated Character Desk + Swinging Phone */}
-          <div className="relative lg:col-span-6">
-            <div
-              ref={stageTiltRef}
-              onPointerMove={handleStagePointerMove}
-              onPointerLeave={resetStageTilt}
-              className="relative flex flex-col items-center justify-center py-4 transition-transform duration-200 ease-out will-change-transform"
-            >
-              {/* Atmospheric orbital blueprint arcs behind desk */}
-              <svg
-                viewBox="0 0 420 420"
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-1/2 h-[340px] w-[340px] -translate-x-1/2 -translate-y-1/2 opacity-40 sm:h-[420px] sm:w-[420px]"
-              >
-                <circle
-                  cx="210"
-                  cy="210"
-                  r="190"
-                  fill="none"
-                  stroke="var(--color-border)"
-                  strokeWidth="1"
-                  strokeDasharray="4 8"
-                />
-                <circle
-                  cx="210"
-                  cy="210"
-                  r="142"
-                  fill="none"
-                  stroke="var(--color-accent)"
-                  strokeWidth="1"
-                  strokeDasharray="10 6"
-                  opacity="0.5"
-                />
-                <line x1="210" y1="0" x2="210" y2="36" stroke="var(--color-accent)" strokeWidth="1" />
-                <line x1="210" y1="384" x2="210" y2="420" stroke="var(--color-accent)" strokeWidth="1" />
-                <line x1="0" y1="210" x2="36" y2="210" stroke="var(--color-accent)" strokeWidth="1" />
-                <line x1="384" y1="210" x2="420" y2="210" stroke="var(--color-accent)" strokeWidth="1" />
-              </svg>
-
-              {/* Floating translucent terminal coordinate ribbon */}
-              <div
-                aria-hidden="true"
-                className="relative z-10 mb-2 inline-flex items-center gap-3 rounded-full border px-4 py-1.5 font-mono text-[11px] shadow-sm"
-                style={{
-                  backgroundColor:
-                    "color-mix(in srgb, var(--color-main) 88%, transparent)",
-                  borderColor: "var(--color-border)",
-                  color: "var(--color-text-secondary)",
-                }}
-              >
-                <Cpu size={13} style={{ color: "var(--color-accent)" }} />
-                <span>ALT 000M // DESK.INIT(&quot;MERN+MCP&quot;)</span>
-              </div>
-
-              {/* Hero Character Seated + Hanging Phone Anchor */}
-              <div data-cursor="DRAG" className="relative z-10 w-full">
-                <HeroCharacterSlot className="max-w-[230px] sm:max-w-[320px] md:max-w-[400px]">
-                  <div className="-translate-x-1/2 -translate-y-4">
-                    <PhoneOnCable
-                      profileName={name}
-                      width={176}
-                      height={180}
-                      anchorX={88}
-                      anchorY={16}
-                      restLength={72}
-                      heroDetachControlled
-                    />
-                  </div>
-                </HeroCharacterSlot>
-              </div>
-
-              {/* Horizon ground hairline */}
-              <div
-                className="relative z-10 mt-1 flex w-full max-w-md items-center justify-between border-t pt-2.5 font-mono text-[11px]"
-                style={{
-                  borderColor: "var(--color-border)",
-                  color: "var(--color-text-muted)",
-                }}
-              >
-                <span>DRAG PHONE · SCROLL TO SKYDIVE</span>
-                <span
-                  className="font-bold"
-                  style={{ color: "var(--color-accent)" }}
-                >
-                  ↓ DESCENT
-                </span>
-              </div>
-            </div>
+              aria-hidden="true"
+              className="pointer-events-none mx-auto -mt-4 h-5 w-52 sm:w-64 rounded-full blur-md"
+              style={{
+                background: isLight
+                  ? "radial-gradient(ellipse at center, rgba(15,23,42,0.22) 0%, transparent 70%)"
+                  : "radial-gradient(ellipse at center, rgba(0,0,0,0.55) 0%, transparent 72%)",
+              }}
+            />
           </div>
         </div>
       </div>
 
-      {/* Full-width pure-GPU kinetic marquee */}
-      <div
-        aria-hidden="true"
-        className="marquee-host relative w-full overflow-hidden border-y py-3"
-        style={{
-          backgroundColor:
-            "color-mix(in srgb, var(--color-secondary) 75%, transparent)",
-          borderColor: "var(--color-border)",
-        }}
-      >
-        <div className="marquee-track flex items-center gap-8">
-          {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map(
-            (item, index) => (
-              <span
-                key={`${item}-${index}`}
-                className="inline-flex shrink-0 items-center gap-8 font-mono text-xs font-semibold tracking-[0.2em] uppercase"
-                style={{ color: "var(--color-text-secondary)" }}
+      {/* Editorial Lower Anchor Row: Left Role + CTAs, Right Profile Card + Links + Scroll Cue */}
+      <div data-hero-ui="true" className="container relative z-30 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-3 max-w-md">
+          <div className="inline-flex items-center gap-2 font-mono text-xs sm:text-sm font-semibold uppercase tracking-[0.18em]">
+            <CodeXml size={16} style={{ color: "var(--color-accent)" }} aria-hidden="true" />
+            <span style={{ color: "var(--color-text-primary)" }}>{title}</span>
+          </div>
+
+          <div
+            className="text-sm sm:text-base leading-relaxed"
+            style={{ color: "var(--color-text-secondary)" }}
+          >
+            {renderSafeLines(tagline)}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <a
+              href="#work"
+              onClick={() => playTick(980)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold shadow-sm transition-transform hover:-translate-y-0.5"
+              style={{
+                backgroundColor: "var(--color-accent)",
+                color: "var(--color-on-accent)",
+              }}
+            >
+              <span>Explore Work</span>
+              <ArrowDownRight size={16} aria-hidden="true" />
+            </a>
+            <a
+              href="#contact"
+              onClick={() => playTick(880)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-semibold backdrop-blur-md transition-colors"
+              style={{
+                backgroundColor: "color-mix(in srgb, var(--color-secondary) 80%, transparent)",
+                borderColor: "var(--color-border)",
+                color: "var(--color-text-primary)",
+              }}
+            >
+              <span>Get in touch</span>
+              <ArrowUpRight size={16} aria-hidden="true" />
+            </a>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3">
+          {!heroImgFailed && avatarSrc ? (
+            <div
+              className="inline-flex items-center gap-2.5 rounded-full border p-1.5 pr-3.5 backdrop-blur-md"
+              style={{
+                backgroundColor: "color-mix(in srgb, var(--color-secondary) 82%, transparent)",
+                borderColor: "var(--color-border)",
+              }}
+            >
+              <img
+                src={avatarSrc}
+                srcSet={avatarSrcSet || undefined}
+                sizes="44px"
+                alt={`${name} portrait`}
+                width={96}
+                height={96}
+                loading="eager"
+                decoding="async"
+                onError={() => setHeroImgFailed(true)}
+                className="h-10 w-10 rounded-full object-cover"
+              />
+              <div className="leading-tight">
+                <p
+                  className="text-xs font-semibold"
+                  style={{ color: "var(--color-text-primary)" }}
+                >
+                  {name}
+                </p>
+                <p
+                  className="text-[11px]"
+                  style={{ color: "var(--color-text-muted)" }}
+                >
+                  Drag phone · Scroll to drop
+                </p>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="flex items-center gap-2">
+            {githubUrl && (
+              <a
+                href={githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="GitHub profile"
+                onClick={() => playTick(1120)}
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-full border px-4 py-2 text-xs font-semibold backdrop-blur-md transition-colors"
+                style={{
+                  backgroundColor: "color-mix(in srgb, var(--color-secondary) 80%, transparent)",
+                  borderColor: "var(--color-border)",
+                  color: "var(--color-text-primary)",
+                }}
               >
-                <span>{item}</span>
-                <span style={{ color: "var(--color-accent)" }}>✦</span>
-              </span>
-            )
-          )}
+                GitHub
+                <ArrowUpRight size={13} aria-hidden="true" />
+              </a>
+            )}
+            {linkedinUrl && (
+              <a
+                href={linkedinUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="LinkedIn profile"
+                onClick={() => playTick(1120)}
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-full border px-4 py-2 text-xs font-semibold backdrop-blur-md transition-colors"
+                style={{
+                  backgroundColor: "color-mix(in srgb, var(--color-secondary) 80%, transparent)",
+                  borderColor: "var(--color-border)",
+                  color: "var(--color-text-primary)",
+                }}
+              >
+                LinkedIn
+                <ArrowUpRight size={13} aria-hidden="true" />
+              </a>
+            )}
+            {twitterUrl && (
+              <a
+                href={twitterUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Twitter profile"
+                onClick={() => playTick(1120)}
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-full border px-4 py-2 text-xs font-semibold backdrop-blur-md transition-colors"
+                style={{
+                  backgroundColor: "color-mix(in srgb, var(--color-secondary) 80%, transparent)",
+                  borderColor: "var(--color-border)",
+                  color: "var(--color-text-primary)",
+                }}
+              >
+                Twitter
+                <ArrowUpRight size={13} aria-hidden="true" />
+              </a>
+            )}
+          </div>
+
+          <a
+            href="#about"
+            aria-label="Scroll down to About section"
+            onClick={() => playTick(880)}
+            className="hero-float-cue hidden lg:inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-mono uppercase tracking-[0.15em]"
+            style={{
+              backgroundColor: "var(--color-main)",
+              borderColor: "var(--color-border)",
+              color: "var(--color-accent)",
+            }}
+          >
+            Jump ↓
+          </a>
         </div>
       </div>
     </div>

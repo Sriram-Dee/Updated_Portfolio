@@ -16,7 +16,7 @@ const DEFAULT_NAV_SECTIONS = [
   { id: "hero", label: "Home" },
   { id: "about", label: "About" },
   { id: "skills", label: "Skills" },
-  { id: "work", label: "Projects" },
+  { id: "work", label: "Work" },
   { id: "experience", label: "Experience" },
   { id: "education", label: "Education" },
   { id: "honors", label: "Honors" },
@@ -58,8 +58,8 @@ function scrollToTargetId(id) {
 }
 
 /**
- * Primary navigation bar with cross-route `/#<sectionId>` scrolling,
- * accessible mobile drawer, theme toggle, and V3 60/30/10 tokens.
+ * Floating centered sky-glass pill navigation bar inspired by editorial Awwwards
+ * hero compositions, synced with section scroll tracking, SFX mute, and theme mode.
  */
 const Navbar = ({ sections, activeSection }) => {
   const portfolio = useOptionalPortfolio();
@@ -104,7 +104,7 @@ const Navbar = ({ sections, activeSection }) => {
     const syncScroll = () => {
       rafId = 0;
       const y = window.scrollY;
-      setScrolled(y > 30);
+      setScrolled(y > 24);
       const maxScroll =
         document.documentElement.scrollHeight - window.innerHeight;
       setScrollProgress(
@@ -122,17 +122,13 @@ const Navbar = ({ sections, activeSection }) => {
   }, []);
 
   useEffect(() => {
-    if (!mobileMenuOpen) {
-      return undefined;
-    }
-
+    if (!mobileMenuOpen) return undefined;
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
         setMobileMenuOpen(false);
         mobileToggleRef.current?.focus();
       }
     };
-
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [mobileMenuOpen]);
@@ -142,10 +138,21 @@ const Navbar = ({ sections, activeSection }) => {
       setMobileMenuOpen(false);
       playTick(980);
       if (location.pathname === "/") {
+        if (sectionId === "hero" && typeof window !== "undefined") {
+          const prefersReduced =
+            typeof window.matchMedia === "function" &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          window.scrollTo({
+            top: 0,
+            behavior: prefersReduced ? "auto" : "smooth",
+          });
+          navigate("/", { replace: true });
+          return;
+        }
         scrollToTargetId(sectionId);
         navigate(`/#${sectionId}`, { replace: true });
       } else {
-        navigate(`/#${sectionId}`);
+        navigate(sectionId === "hero" ? "/" : `/#${sectionId}`);
       }
     },
     [location.pathname, navigate]
@@ -155,53 +162,59 @@ const Navbar = ({ sections, activeSection }) => {
     <nav
       aria-label="Primary navigation"
       className={cn(
-        "fixed top-0 left-0 right-0 z-50 transition-all duration-300",
-        scrolled ? "py-3" : "py-4"
+        "fixed top-0 left-0 right-0 z-50 pointer-events-none transition-all duration-300",
+        scrolled ? "pt-3" : "pt-4 sm:pt-5"
       )}
     >
-      <div className="container">
+      <div className="container flex flex-col items-center">
         <div
-          className={cn(
-            "flex items-center justify-between gap-3 px-4 sm:px-6 py-2 transition-all duration-300",
-            scrolled
-              ? "mx-auto max-w-5xl rounded-full border shadow-lg backdrop-blur-xl"
-              : "mx-auto max-w-full rounded-2xl border border-transparent"
-          )}
-          style={
-            scrolled
-              ? {
-                  backgroundColor:
-                    "color-mix(in srgb, var(--color-secondary) 85%, transparent)",
-                  borderColor: "var(--color-border)",
-                }
-              : undefined
-          }
+          className="pointer-events-auto relative flex w-full max-w-4xl items-center justify-between gap-2 rounded-full border px-3 sm:px-4 py-1.5 backdrop-blur-xl transition-all duration-300"
+          style={{
+            backgroundColor:
+              mode === "dark"
+                ? "color-mix(in srgb, var(--color-secondary) 78%, transparent)"
+                : "color-mix(in srgb, #FFFFFF 76%, var(--color-secondary) 24%)",
+            borderColor: scrolled
+              ? "color-mix(in srgb, var(--color-accent) 34%, var(--color-border))"
+              : "color-mix(in srgb, var(--color-border) 78%, transparent)",
+            boxShadow: scrolled
+              ? "0 18px 44px -18px rgba(0, 0, 0, 0.32)"
+              : "0 10px 30px -16px rgba(15, 23, 42, 0.16)",
+          }}
         >
-          <a
-            href="/#hero"
-            aria-label={`${brandName} — Back to top`}
-            onClick={(event) => {
-              event.preventDefault();
-              handleNavigateToSection("hero");
-            }}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-2.5 rounded-full px-2 font-semibold transition-opacity hover:opacity-90"
-            style={{ color: "var(--color-text-primary)" }}
-          >
-            <span
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-              style={{
-                backgroundColor: "var(--color-accent)",
-                color: "var(--color-on-accent)",
+          <div className="flex items-center gap-2">
+            <a
+              href="/#hero"
+              aria-label={`${brandName} — Back to top`}
+              onClick={(event) => {
+                event.preventDefault();
+                handleNavigateToSection("hero");
               }}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center gap-2 rounded-full px-2 font-semibold transition-transform hover:scale-[1.02]"
+              style={{ color: "var(--color-text-primary)" }}
             >
-              <CodeXml size={20} aria-hidden="true" />
-            </span>
-            <span className="hidden sm:inline font-display tracking-tight text-base">
-              {brandName}
-            </span>
-          </a>
+              <span
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full shadow-sm"
+                style={{
+                  backgroundColor: "var(--color-accent)",
+                  color: "var(--color-on-accent)",
+                }}
+              >
+                <CodeXml size={17} aria-hidden="true" />
+              </span>
+              <span className="hidden sm:inline font-display tracking-tight text-sm">
+                {brandName}
+              </span>
+            </a>
 
-          <div className="hidden md:flex items-center gap-1 lg:gap-2">
+            <span
+              aria-hidden="true"
+              className="hidden md:inline-block h-5 w-px"
+              style={{ backgroundColor: "var(--color-border)" }}
+            />
+          </div>
+
+          <div className="hidden md:flex items-center gap-0.5 lg:gap-1">
             {resolvedSections.map((section) => {
               const isActive = activeSection === section.id;
               return (
@@ -212,8 +225,9 @@ const Navbar = ({ sections, activeSection }) => {
                     event.preventDefault();
                     handleNavigateToSection(section.id);
                   }}
+                  onMouseEnter={() => playTick(1080)}
                   aria-current={isActive ? "location" : undefined}
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-2.5 lg:px-3 py-2 text-xs lg:text-sm font-medium transition-colors"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-2.5 lg:px-3 py-1.5 text-xs lg:text-[13px] font-medium transition-all"
                   style={
                     isActive
                       ? {
@@ -231,16 +245,20 @@ const Navbar = ({ sections, activeSection }) => {
             })}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => toggleSound()}
               onMouseEnter={() => playTick(1180)}
-              aria-label={soundOn ? "Mute interface sound effects" : "Enable interface sound effects"}
+              aria-label={
+                soundOn
+                  ? "Mute interface sound effects"
+                  : "Enable interface sound effects"
+              }
               aria-pressed={soundOn}
               className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full border px-2.5 transition-colors"
               style={{
-                backgroundColor: "var(--color-secondary)",
+                backgroundColor: "var(--color-main)",
                 borderColor: soundOn
                   ? "color-mix(in srgb, var(--color-accent) 45%, var(--color-border))"
                   : "var(--color-border)",
@@ -249,7 +267,7 @@ const Navbar = ({ sections, activeSection }) => {
             >
               {soundOn ? (
                 <>
-                  <Volume2 size={16} aria-hidden="true" />
+                  <Volume2 size={15} aria-hidden="true" />
                   <span
                     aria-hidden="true"
                     className="hidden sm:inline-flex h-3 items-end gap-0.5"
@@ -260,7 +278,7 @@ const Navbar = ({ sections, activeSection }) => {
                   </span>
                 </>
               ) : (
-                <VolumeX size={16} aria-hidden="true" />
+                <VolumeX size={15} aria-hidden="true" />
               )}
             </button>
 
@@ -276,15 +294,15 @@ const Navbar = ({ sections, activeSection }) => {
               aria-pressed={mode === "dark"}
               className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border transition-colors"
               style={{
-                backgroundColor: "var(--color-secondary)",
+                backgroundColor: "var(--color-main)",
                 borderColor: "var(--color-border)",
                 color: "var(--color-text-primary)",
               }}
             >
               {mode === "dark" ? (
-                <Sun size={18} aria-hidden="true" />
+                <Sun size={17} aria-hidden="true" />
               ) : (
-                <Moon size={18} aria-hidden="true" />
+                <Moon size={17} aria-hidden="true" />
               )}
             </button>
 
@@ -297,24 +315,25 @@ const Navbar = ({ sections, activeSection }) => {
               aria-controls="mobile-nav-drawer"
               className="md:hidden inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border transition-colors"
               style={{
-                backgroundColor: "var(--color-secondary)",
+                backgroundColor: "var(--color-main)",
                 borderColor: "var(--color-border)",
                 color: "var(--color-text-primary)",
               }}
             >
               {mobileMenuOpen ? (
-                <X size={20} aria-hidden="true" />
+                <X size={19} aria-hidden="true" />
               ) : (
-                <Menu size={20} aria-hidden="true" />
+                <Menu size={19} aria-hidden="true" />
               )}
             </button>
           </div>
         </div>
+
         <div
           aria-hidden="true"
-          className="mx-auto mt-1 h-[2px] max-w-5xl overflow-hidden rounded-full opacity-75"
+          className="mt-1 h-[2px] w-[86%] max-w-3xl overflow-hidden rounded-full opacity-75"
           style={{
-            backgroundColor: "color-mix(in srgb, var(--color-border) 40%, transparent)",
+            backgroundColor: "color-mix(in srgb, var(--color-border) 35%, transparent)",
           }}
         >
           <div
@@ -330,7 +349,7 @@ const Navbar = ({ sections, activeSection }) => {
       {mobileMenuOpen && (
         <div
           id="mobile-nav-drawer"
-          className="fixed inset-0 z-50 md:hidden flex justify-end backdrop-blur-sm"
+          className="pointer-events-auto fixed inset-0 z-50 md:hidden flex justify-end backdrop-blur-sm"
           style={{ backgroundColor: "rgba(0, 0, 0, 0.55)" }}
           onClick={() => setMobileMenuOpen(false)}
         >

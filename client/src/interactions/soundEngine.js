@@ -60,13 +60,59 @@ function ensureContext() {
 
 function unlockOnGesture() {
   unlocked = true;
-  ensureContext();
+  const ctx = ensureContext();
+  if (ctx && ctx.state === "running") {
+    detachUnlockListeners();
+  }
+}
+
+function detachUnlockListeners() {
+  if (typeof window === "undefined") return;
+  window.removeEventListener("pointerdown", unlockOnGesture, true);
+  window.removeEventListener("keydown", unlockOnGesture, true);
+  window.removeEventListener("touchstart", unlockOnGesture, true);
+  window.removeEventListener("click", unlockOnGesture, true);
+}
+
+function attachUnlockListeners() {
+  if (typeof window === "undefined") return;
+  const opts = { passive: true, capture: true };
+  window.addEventListener("pointerdown", unlockOnGesture, opts);
+  window.addEventListener("keydown", unlockOnGesture, opts);
+  window.addEventListener("touchstart", unlockOnGesture, opts);
+  window.addEventListener("click", unlockOnGesture, opts);
 }
 
 if (typeof window !== "undefined") {
-  const opts = { passive: true, once: true, capture: true };
-  window.addEventListener("pointerdown", unlockOnGesture, opts);
-  window.addEventListener("keydown", unlockOnGesture, opts);
+  attachUnlockListeners();
+  document?.addEventListener?.("visibilitychange", () => {
+    if (document.visibilityState === "visible" && soundEnabled && audioCtx?.state === "suspended") {
+      attachUnlockListeners();
+      audioCtx.resume().catch(() => {});
+    }
+  });
+}
+
+function runWithContext(fn, { allowResume = false } = {}) {
+  if (!soundEnabled || (!unlocked && !allowResume)) return;
+  const ctx = ensureContext();
+  if (!ctx) return;
+
+  if (ctx.state === "running") {
+    fn(ctx);
+    return;
+  }
+
+  if (typeof ctx.resume === "function") {
+    ctx
+      .resume()
+      .then(() => {
+        if (soundEnabled && ctx.state === "running") {
+          fn(ctx);
+        }
+      })
+      .catch(() => {});
+  }
 }
 
 function getNoiseBuffer(ctx) {
@@ -127,23 +173,22 @@ export function playTick(pitch = 1040) {
   if (nowPerf - lastTickAt < 45) return;
   lastTickAt = nowPerf;
 
-  const ctx = ensureContext();
-  if (!ctx || ctx.state !== "running") return;
+  runWithContext((ctx) => {
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(pitch, t);
+    osc.frequency.exponentialRampToValueAtTime(pitch * 0.55, t + 0.025);
 
-  const t = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = "triangle";
-  osc.frequency.setValueAtTime(pitch, t);
-  osc.frequency.exponentialRampToValueAtTime(pitch * 0.55, t + 0.025);
+    gain.gain.setValueAtTime(0.038, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.028);
 
-  gain.gain.setValueAtTime(0.038, t);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.028);
-
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(t);
-  osc.stop(t + 0.032);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.032);
+  });
 }
 
 /**
@@ -152,31 +197,30 @@ export function playTick(pitch = 1040) {
 export function playPluck(intensity = 1) {
   unlocked = true;
   if (!soundEnabled) return;
-  const ctx = ensureContext();
-  if (!ctx) return;
-  if (ctx.state === "suspended") {
-    ctx.resume().catch(() => {});
-  }
-
-  const t = ctx.currentTime;
   const clamped = Math.max(0.5, Math.min(1.6, intensity));
   const baseFreq = 220 * clamped;
 
-  [baseFreq, baseFreq * 1.498].forEach((freq, idx) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = idx === 0 ? "sine" : "triangle";
-    osc.frequency.setValueAtTime(freq * 1.12, t);
-    osc.frequency.exponentialRampToValueAtTime(freq, t + 0.09);
+  runWithContext(
+    (ctx) => {
+      const t = ctx.currentTime;
+      [baseFreq, baseFreq * 1.498].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = idx === 0 ? "sine" : "triangle";
+        osc.frequency.setValueAtTime(freq * 1.12, t);
+        osc.frequency.exponentialRampToValueAtTime(freq, t + 0.09);
 
-    gain.gain.setValueAtTime(idx === 0 ? 0.075 : 0.03, t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+        gain.gain.setValueAtTime(idx === 0 ? 0.075 : 0.03, t);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
 
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.26);
-  });
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.26);
+      });
+    },
+    { allowResume: true }
+  );
 }
 
 /**
@@ -185,31 +229,34 @@ export function playPluck(intensity = 1) {
 export function playWhoosh(direction = "open") {
   unlocked = true;
   if (!soundEnabled) return;
-  const ctx = ensureContext();
-  if (!ctx) return;
 
-  const t = ctx.currentTime;
-  const source = ctx.createBufferSource();
-  source.buffer = getNoiseBuffer(ctx);
+  runWithContext(
+    (ctx) => {
+      const t = ctx.currentTime;
+      const source = ctx.createBufferSource();
+      source.buffer = getNoiseBuffer(ctx);
 
-  const filter = ctx.createBiquadFilter();
-  filter.type = "bandpass";
-  filter.Q.setValueAtTime(2.4, t);
-  const startFreq = direction === "close" ? 1300 : 420;
-  const endFreq = direction === "close" ? 360 : 1450;
-  filter.frequency.setValueAtTime(startFreq, t);
-  filter.frequency.exponentialRampToValueAtTime(endFreq, t + 0.16);
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.Q.setValueAtTime(2.4, t);
+      const startFreq = direction === "close" ? 1300 : 420;
+      const endFreq = direction === "close" ? 360 : 1450;
+      filter.frequency.setValueAtTime(startFreq, t);
+      filter.frequency.exponentialRampToValueAtTime(endFreq, t + 0.16);
 
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.001, t);
-  gain.gain.linearRampToValueAtTime(0.055, t + 0.04);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.055, t + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
 
-  source.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-  source.start(t);
-  source.stop(t + 0.19);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      source.start(t);
+      source.stop(t + 0.19);
+    },
+    { allowResume: true }
+  );
 }
 
 const PENTATONIC = [392.0, 440.0, 523.25, 587.33, 659.25, 783.99];
@@ -219,95 +266,134 @@ const PENTATONIC = [392.0, 440.0, 523.25, 587.33, 659.25, 783.99];
  */
 export function playChime(step = 0) {
   if (!soundEnabled || !unlocked) return;
-  const ctx = ensureContext();
-  if (!ctx || ctx.state !== "running") return;
-
-  const t = ctx.currentTime;
   const freq = PENTATONIC[Math.abs(step) % PENTATONIC.length];
 
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(freq, t);
-
-  gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.linearRampToValueAtTime(0.045, t + 0.015);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
-
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(t);
-  osc.stop(t + 0.3);
-}
-
-/**
- * Retro arcade thrust blip for Flappy Rocket.
- */
-export function playThrust() {
-  unlocked = true;
-  if (!soundEnabled) return;
-  const ctx = ensureContext();
-  if (!ctx) return;
-
-  const t = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = "square";
-  osc.frequency.setValueAtTime(210, t);
-  osc.frequency.exponentialRampToValueAtTime(520, t + 0.08);
-
-  gain.gain.setValueAtTime(0.028, t);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
-
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(t);
-  osc.stop(t + 0.095);
-}
-
-/**
- * Retro coin/gate score dyad for Flappy Rocket.
- */
-export function playScore() {
-  if (!soundEnabled || !unlocked) return;
-  const ctx = ensureContext();
-  if (!ctx || ctx.state !== "running") return;
-
-  const t = ctx.currentTime;
-  [587.33, 880.0].forEach((freq, i) => {
+  runWithContext((ctx) => {
+    const t = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(freq, t + i * 0.055);
-    gain.gain.setValueAtTime(0.05, t + i * 0.055);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.055 + 0.14);
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, t);
+
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(0.045, t + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+
     osc.connect(gain);
     gain.connect(ctx.destination);
-    osc.start(t + i * 0.055);
-    osc.stop(t + i * 0.055 + 0.15);
+    osc.start(t);
+    osc.stop(t + 0.3);
   });
 }
 
 /**
- * Retro thud on Flappy Rocket collision.
+ * Arcade jump blip for Character Runner (and legacy alias playThrust).
+ */
+export function playThrust() {
+  unlocked = true;
+  if (!soundEnabled) return;
+
+  runWithContext(
+    (ctx) => {
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(210, t);
+      osc.frequency.exponentialRampToValueAtTime(520, t + 0.08);
+
+      gain.gain.setValueAtTime(0.028, t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.095);
+    },
+    { allowResume: true }
+  );
+}
+
+/**
+ * Score milestone dyad for Character Runner.
+ */
+export function playScore() {
+  if (!soundEnabled || !unlocked) return;
+
+  runWithContext((ctx) => {
+    const t = ctx.currentTime;
+    [587.33, 880.0].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, t + i * 0.055);
+      gain.gain.setValueAtTime(0.05, t + i * 0.055);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.055 + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t + i * 0.055);
+      osc.stop(t + i * 0.055 + 0.15);
+    });
+  });
+}
+
+/**
+ * Collision thud on Character Runner impact.
  */
 export function playCrash() {
   if (!soundEnabled || !unlocked) return;
-  const ctx = ensureContext();
-  if (!ctx || ctx.state !== "running") return;
 
-  const t = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = "sawtooth";
-  osc.frequency.setValueAtTime(160, t);
-  osc.frequency.exponentialRampToValueAtTime(42, t + 0.25);
-  gain.gain.setValueAtTime(0.06, t);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.27);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(t);
-  osc.stop(t + 0.28);
+  runWithContext((ctx) => {
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(160, t);
+    osc.frequency.exponentialRampToValueAtTime(42, t + 0.25);
+    gain.gain.setValueAtTime(0.06, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.27);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.28);
+  });
+}
+
+/**
+ * Heavy 3-point superhero landing impact thud + harmonic tail.
+ */
+export function playLandingImpact() {
+  if (!soundEnabled) return;
+
+  runWithContext(
+    (ctx) => {
+      const t = ctx.currentTime;
+      const sub = ctx.createOscillator();
+      const subGain = ctx.createGain();
+      sub.type = "sine";
+      sub.frequency.setValueAtTime(125, t);
+      sub.frequency.exponentialRampToValueAtTime(38, t + 0.34);
+      subGain.gain.setValueAtTime(0.085, t);
+      subGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.36);
+      sub.connect(subGain);
+      subGain.connect(ctx.destination);
+      sub.start(t);
+      sub.stop(t + 0.38);
+
+      const ring = ctx.createOscillator();
+      const ringGain = ctx.createGain();
+      ring.type = "triangle";
+      ring.frequency.setValueAtTime(329.63, t + 0.03);
+      ring.frequency.exponentialRampToValueAtTime(493.88, t + 0.24);
+      ringGain.gain.setValueAtTime(0.035, t + 0.03);
+      ringGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+      ring.connect(ringGain);
+      ringGain.connect(ctx.destination);
+      ring.start(t + 0.03);
+      ring.stop(t + 0.34);
+    },
+    { allowResume: true }
+  );
 }
 
 export const soundEngine = {
@@ -319,6 +405,7 @@ export const soundEngine = {
   playPluck,
   playWhoosh,
   playChime,
+  playLandingImpact,
   playThrust,
   playScore,
   playCrash,

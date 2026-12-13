@@ -1,103 +1,54 @@
-import { useId, useState } from "react";
-import { Check, Copy, Github, Linkedin, Mail, MapPin, Phone, Send, Twitter } from "lucide-react";
+import { useState } from "react";
+import { ArrowUpRight, Mail, MapPin, Phone, Rocket, Send } from "lucide-react";
+import { sanitizeExternalUrl, sanitizeTelHref } from "./shared/urlUtils";
 import { playChime, playTick } from "@/interactions/soundEngine";
-import {
-  sanitizeExternalUrl,
-  sanitizeMailtoHref,
-  sanitizeTelHref,
-} from "./shared/urlUtils";
 
-const INITIAL_FORM = {
-  name: "",
-  email: "",
-  message: "",
-  website: "",
-};
-
-/**
- * Get in Touch section (`#contact`).
- * Wrapped in a `<section>` landmark by `PortfolioShell`, so renders an inner container
- * with `id={headingId}` on its `<h2>`, a honeypot-protected contact form with `aria-live` status,
- * and mobile-only tap-to-call link that never exposes phone digits in visible text.
- */
 export default function Contact({
-  profile,
+  profile = {},
   data,
   headingId = "contact-heading",
 }) {
-  const resolvedProfile = profile ?? data?.profile ?? {};
-  const [formState, setFormState] = useState(INITIAL_FORM);
-  const [status, setStatus] = useState({ type: "idle", message: "" });
-  const [copiedEmail, setCopiedEmail] = useState(false);
+  const resolvedProfile =
+    profile && Object.keys(profile).length > 0 ? profile : data?.profile || {};
 
-  const handleCopyEmail = async () => {
-    if (!resolvedProfile.email) return;
-    try {
-      await navigator.clipboard?.writeText?.(resolvedProfile.email);
-      playChime(3);
-      setCopiedEmail(true);
-      window.setTimeout(() => setCopiedEmail(false), 1800);
-    } catch {
-      // Ignore clipboard permission denials
-    }
-  };
+  const [formState, setFormState] = useState({
+    name: "",
+    email: "",
+    message: "",
+    website: "",
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [statusError, setStatusError] = useState(false);
 
-  const nameId = useId();
-  const emailId = useId();
-  const messageId = useId();
-  const honeypotId = useId();
-  const statusId = useId();
-
-  const mailtoHref = sanitizeMailtoHref(resolvedProfile.email);
-  const githubUrl = sanitizeExternalUrl(resolvedProfile.github);
-  const linkedinUrl = sanitizeExternalUrl(resolvedProfile.linkedin);
-  const twitterUrl = sanitizeExternalUrl(resolvedProfile.twitter);
-
-  const callHref = resolvedProfile.phone
-    ? sanitizeTelHref(resolvedProfile.phone)
-    : resolvedProfile.hasPhone
-      ? "/api/contact/call"
-      : null;
-
-  const isSubmitting = status.type === "submitting";
-
-  const handleChange = (event) => {
-    const { name, value } = event.target;
-    setFormState((prev) => ({ ...prev, [name]: value }));
-  };
+  const githubUrl = sanitizeExternalUrl(resolvedProfile?.github);
+  const linkedinUrl = sanitizeExternalUrl(resolvedProfile?.linkedin);
+  const telHref = sanitizeTelHref(resolvedProfile?.phone);
+  const showCallLink = Boolean(resolvedProfile?.hasPhone || telHref);
+  const callHref = telHref || "/api/contact/call";
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (isSubmitting) return;
+    if (submitting) return;
 
     const trimmedName = formState.name.trim();
     const trimmedEmail = formState.email.trim();
     const trimmedMessage = formState.message.trim();
 
     if (!trimmedName || !trimmedEmail || !trimmedMessage) {
-      setStatus({
-        type: "error",
-        message: "Please fill in your name, email, and message.",
-      });
+      setStatusError(true);
+      setStatusMessage("Please fill out your name, email, and message.");
       return;
     }
 
-    if (!sanitizeMailtoHref(trimmedEmail)) {
-      setStatus({
-        type: "error",
-        message: "Please enter a valid email address.",
-      });
-      return;
-    }
-
-    setStatus({ type: "submitting", message: "Sending message..." });
+    setSubmitting(true);
+    setStatusError(false);
+    setStatusMessage("Sending message...");
 
     try {
       const response = await fetch("/api/contact", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: trimmedName,
           email: trimmedEmail,
@@ -105,338 +56,300 @@ export default function Contact({
           website: formState.website,
         }),
       });
-
-      const payload = await response.json().catch(() => ({}));
+      const result = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        setStatus({
-          type: "error",
-          message:
-            payload?.error ||
-            "Unable to send your message right now. Please try again.",
-        });
+        setStatusError(true);
+        setStatusMessage(
+          result?.error || "Unable to send message right now. Please try again."
+        );
         return;
       }
 
-      setFormState(INITIAL_FORM);
-      setStatus({
-        type: "success",
-        message: payload?.message || "Message sent successfully!",
-      });
+      playChime(5);
+      setStatusError(false);
+      setStatusMessage(
+        result?.message || "Message sent successfully. I will reply soon!"
+      );
+      setFormState({ name: "", email: "", message: "", website: "" });
     } catch {
-      setStatus({
-        type: "error",
-        message: "Network error while sending message. Please try again.",
-      });
+      setStatusError(true);
+      setStatusMessage("Network error while sending message. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const socialLinks = [
-    { label: "GitHub", href: githubUrl, Icon: Github },
-    { label: "LinkedIn", href: linkedinUrl, Icon: Linkedin },
-    { label: "Twitter", href: twitterUrl, Icon: Twitter },
-  ].filter((item) => Boolean(item.href));
-
   return (
-    <div className="container py-20 md:py-28 lg:pr-44 xl:pr-52">
+    <div className="container relative mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
       <div
-        className="mb-12 border-b pb-8"
-        style={{ borderColor: "var(--color-border)" }}
+        aria-hidden="true"
+        data-parallax-depth="0.4"
+        className="pointer-events-none select-none absolute -top-2 right-4 sm:right-10 font-display text-[5rem] sm:text-[9rem] leading-none opacity-[0.06]"
+        style={{ color: "var(--color-text-primary)" }}
       >
-        <p className="editorial-index mb-3">07 / Launchpad · Direct Line</p>
-        <h2
-          id={headingId}
-          className="editorial-h2"
-          style={{ color: "var(--color-text-primary)" }}
-        >
-          Get in Touch
-        </h2>
+        07
       </div>
 
-      <div className="grid gap-10 lg:grid-cols-12">
-        <div className="flex flex-col justify-between gap-8 lg:col-span-5">
-          <div>
-            <h3
-              className="text-h3"
-              style={{ color: "var(--color-text-primary)" }}
-            >
-              Let&apos;s build something together
-            </h3>
-            <p className="text-body mt-3">
-              Have a project in mind or want to collaborate? Send a message or
-              reach out directly.
-            </p>
-          </div>
+      <div
+        aria-hidden="true"
+        data-landing-ledge="contact"
+        className="section-ledge-line mb-10 h-[2px] w-full rounded-full"
+      />
 
-          <div className="space-y-4">
-            {mailtoHref && (
-              <div
-                className="flex min-h-[44px] items-center gap-3 rounded-xl border p-3 sm:p-4"
-                style={{
-                  backgroundColor: "var(--color-surface-elevated)",
-                  borderColor: "var(--color-border)",
-                }}
-              >
-                <a
-                  href={mailtoHref}
-                  onMouseEnter={() => playTick(980)}
-                  className="flex min-w-0 flex-1 items-center gap-4 rounded-lg transition hover:opacity-90"
-                >
-                  <span
-                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
-                    style={{
-                      backgroundColor: "var(--color-accent)",
-                      color: "var(--color-on-accent)",
-                    }}
-                  >
-                    <Mail size={20} aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span
-                      className="block text-xs font-semibold uppercase tracking-wider"
-                      style={{ color: "var(--color-text-secondary)" }}
-                    >
-                      Email
-                    </span>
-                    <span
-                      className="block break-all text-sm font-medium"
-                      style={{ color: "var(--color-text-primary)" }}
-                    >
-                      {resolvedProfile.email}
-                    </span>
-                  </span>
-                </a>
-                <button
-                  type="button"
-                  onClick={handleCopyEmail}
-                  aria-label="Copy address to clipboard"
-                  title="Copy to clipboard"
-                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-xl border px-2.5 text-xs font-semibold transition-colors"
-                  style={{
-                    backgroundColor: "var(--color-main)",
-                    borderColor: "var(--color-border)",
-                    color: copiedEmail ? "var(--color-accent)" : "var(--color-text-secondary)",
-                  }}
-                >
-                  {copiedEmail ? (
-                    <Check size={15} aria-hidden="true" />
-                  ) : (
-                    <Copy size={15} aria-hidden="true" />
-                  )}
-                </button>
-              </div>
-            )}
-
-            {resolvedProfile.location && (
-              <div
-                className="flex items-center gap-4 rounded-xl border p-4"
-                style={{
-                  backgroundColor: "var(--color-surface-elevated)",
-                  borderColor: "var(--color-border)",
-                }}
-              >
-                <span
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
-                  style={{
-                    backgroundColor: "var(--color-secondary)",
-                    color: "var(--color-accent)",
-                  }}
-                >
-                  <MapPin size={20} aria-hidden="true" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div
-                    className="text-xs font-semibold uppercase tracking-wider"
-                    style={{ color: "var(--color-text-secondary)" }}
-                  >
-                    Location
-                  </div>
-                  <div
-                    className="break-words text-sm font-medium"
-                    style={{ color: "var(--color-text-primary)" }}
-                  >
-                    {resolvedProfile.location}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {callHref && (
-              <a
-                href={callHref}
-                className="md:hidden inline-flex min-h-[44px] min-w-[44px] w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition"
-                style={{
-                  backgroundColor: "var(--color-surface-elevated)",
-                  borderColor: "var(--color-accent)",
-                  color: "var(--color-accent)",
-                }}
-              >
-                <Phone size={18} aria-hidden="true" />
-                <span>Call me</span>
-              </a>
-            )}
-          </div>
-
-          {socialLinks.length > 0 && (
-            <div
-              className="border-t pt-6"
-              style={{ borderColor: "var(--color-border)" }}
-            >
-              <p
-                className="mb-3 text-xs font-semibold uppercase tracking-wider"
-                style={{ color: "var(--color-text-muted)" }}
-              >
-                Connect
-              </p>
-              <div className="flex flex-wrap gap-3">
-                {socialLinks.map((social) => {
-                  const IconComponent = social.Icon;
-                  return (
-                    <a
-                      key={social.label}
-                      href={social.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-[44px] min-w-[44px] items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition hover:opacity-90"
-                      style={{
-                        backgroundColor: "var(--color-surface-elevated)",
-                        borderColor: "var(--color-border)",
-                        color: "var(--color-text-primary)",
-                      }}
-                    >
-                      <IconComponent size={18} aria-hidden="true" />
-                      <span>{social.label}</span>
-                    </a>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+      <div data-stagger-group="contact" className="space-y-10">
+        <div data-stagger-item className="max-w-2xl space-y-2">
+          <span
+            className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em]"
+            style={{
+              backgroundColor: "var(--color-secondary)",
+              borderColor: "var(--color-border)",
+              color: "var(--color-accent)",
+            }}
+          >
+            <Rocket size={13} aria-hidden="true" />
+            Launchpad · Touchdown Zone
+          </span>
+          <h2
+            id={headingId}
+            className="font-display text-3xl sm:text-5xl tracking-tight"
+            style={{ color: "var(--color-text-primary)" }}
+          >
+            Get in touch
+          </h2>
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          noValidate
-          className="card-base space-y-5 lg:col-span-7"
-        >
-          <div aria-hidden="true" className="sr-only">
-            <label htmlFor={honeypotId}>Website</label>
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
+          {/* Contact Form Bento */}
+          <form
+            data-stagger-item
+            onSubmit={handleSubmit}
+            noValidate
+            className="bento-glow lg:col-span-7 space-y-5 rounded-3xl border p-6 sm:p-8 shadow-sm"
+            style={{
+              backgroundColor: "var(--color-secondary)",
+              borderColor: "var(--color-border)",
+            }}
+          >
             <input
-              id={honeypotId}
-              name="website"
               type="text"
+              name="website"
               value={formState.website}
-              onChange={handleChange}
+              onChange={(e) =>
+                setFormState((prev) => ({ ...prev, website: e.target.value }))
+              }
               tabIndex={-1}
               autoComplete="off"
               aria-hidden="true"
+              className="sr-only"
             />
-          </div>
 
-          <div>
-            <label
-              htmlFor={nameId}
-              className="mb-2 block text-sm font-medium"
-              style={{ color: "var(--color-text-secondary)" }}
-            >
-              Name
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="block space-y-1.5 text-sm font-medium">
+                <span style={{ color: "var(--color-text-primary)" }}>Name</span>
+                <input
+                  type="text"
+                  name="name"
+                  required
+                  value={formState.name}
+                  onChange={(e) =>
+                    setFormState((prev) => ({ ...prev, name: e.target.value }))
+                  }
+                  placeholder="Your name"
+                  className="w-full min-h-[44px] rounded-xl border px-3.5 py-2.5 text-sm outline-none transition-colors"
+                  style={{
+                    backgroundColor: "var(--color-main)",
+                    borderColor: "var(--color-border)",
+                    color: "var(--color-text-primary)",
+                  }}
+                />
+              </label>
+
+              <label className="block space-y-1.5 text-sm font-medium">
+                <span style={{ color: "var(--color-text-primary)" }}>Email</span>
+                <input
+                  type="email"
+                  name="email"
+                  required
+                  value={formState.email}
+                  onChange={(e) =>
+                    setFormState((prev) => ({ ...prev, email: e.target.value }))
+                  }
+                  placeholder="you@domain.com"
+                  className="w-full min-h-[44px] rounded-xl border px-3.5 py-2.5 text-sm outline-none transition-colors"
+                  style={{
+                    backgroundColor: "var(--color-main)",
+                    borderColor: "var(--color-border)",
+                    color: "var(--color-text-primary)",
+                  }}
+                />
+              </label>
+            </div>
+
+            <label className="block space-y-1.5 text-sm font-medium">
+              <span style={{ color: "var(--color-text-primary)" }}>Message</span>
+              <textarea
+                name="message"
+                rows={4}
+                required
+                value={formState.message}
+                onChange={(e) =>
+                  setFormState((prev) => ({ ...prev, message: e.target.value }))
+                }
+                placeholder="Tell me about your product, idea, or role..."
+                className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none transition-colors"
+                style={{
+                  backgroundColor: "var(--color-main)",
+                  borderColor: "var(--color-border)",
+                  color: "var(--color-text-primary)",
+                }}
+              />
             </label>
-            <input
-              id={nameId}
-              name="name"
-              type="text"
-              required
-              maxLength={100}
-              value={formState.name}
-              onChange={handleChange}
-              placeholder="Jane Doe"
-              className="w-full min-h-[44px] rounded-xl border px-4 py-3 text-base outline-none transition"
-              style={{
-                backgroundColor: "var(--color-main)",
-                borderColor: "var(--color-border)",
-                color: "var(--color-text-primary)",
-              }}
-            />
-          </div>
 
-          <div>
-            <label
-              htmlFor={emailId}
-              className="mb-2 block text-sm font-medium"
-              style={{ color: "var(--color-text-secondary)" }}
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <button
+                type="submit"
+                disabled={submitting}
+                onMouseEnter={() => playTick(1040)}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold shadow-sm transition-transform hover:-translate-y-0.5 disabled:opacity-60"
+                style={{
+                  backgroundColor: "var(--color-accent)",
+                  color: "var(--color-on-accent)",
+                }}
+              >
+                <Send size={16} aria-hidden="true" />
+                <span>{submitting ? "Sending..." : "Send Message"}</span>
+              </button>
+
+              <p
+                role="status"
+                aria-live="polite"
+                className="text-sm font-medium"
+                style={{
+                  color: statusError
+                    ? "var(--color-accent-tertiary)"
+                    : "var(--color-accent)",
+                }}
+              >
+                {statusMessage}
+              </p>
+            </div>
+          </form>
+
+          {/* Direct Channels + Hero Touchdown Pad */}
+          <div data-stagger-item className="lg:col-span-5 space-y-5">
+            <div
+              className="rounded-3xl border p-6 space-y-4"
+              style={{
+                backgroundColor: "var(--color-secondary)",
+                borderColor: "var(--color-border)",
+              }}
             >
-              Email
-            </label>
-            <input
-              id={emailId}
-              name="email"
-              type="email"
-              required
-              maxLength={254}
-              value={formState.email}
-              onChange={handleChange}
-              placeholder="jane@example.com"
-              className="w-full min-h-[44px] rounded-xl border px-4 py-3 text-base outline-none transition"
-              style={{
-                backgroundColor: "var(--color-main)",
-                borderColor: "var(--color-border)",
-                color: "var(--color-text-primary)",
-              }}
-            />
-          </div>
+              <h3
+                className="font-display text-lg"
+                style={{ color: "var(--color-text-primary)" }}
+              >
+                Direct Channels
+              </h3>
 
-          <div>
-            <label
-              htmlFor={messageId}
-              className="mb-2 block text-sm font-medium"
-              style={{ color: "var(--color-text-secondary)" }}
+              {resolvedProfile?.email && (
+                <a
+                  href={`mailto:${resolvedProfile.email}`}
+                  onClick={() => playTick(1100)}
+                  className="flex min-h-[44px] items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-medium transition-colors"
+                  style={{
+                    backgroundColor: "var(--color-main)",
+                    borderColor: "var(--color-border)",
+                    color: "var(--color-text-primary)",
+                  }}
+                >
+                  <Mail size={17} style={{ color: "var(--color-accent)" }} aria-hidden="true" />
+                  <span className="truncate">{resolvedProfile.email}</span>
+                </a>
+              )}
+
+              {resolvedProfile?.location && (
+                <div
+                  className="flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-medium"
+                  style={{
+                    backgroundColor: "var(--color-main)",
+                    borderColor: "var(--color-border)",
+                    color: "var(--color-text-secondary)",
+                  }}
+                >
+                  <MapPin size={17} style={{ color: "var(--color-accent)" }} aria-hidden="true" />
+                  <span>{resolvedProfile.location}</span>
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-2.5 pt-1">
+                {githubUrl && (
+                  <a
+                    href={githubUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold"
+                    style={{
+                      backgroundColor: "var(--color-main)",
+                      borderColor: "var(--color-border)",
+                      color: "var(--color-text-primary)",
+                    }}
+                  >
+                    <span>GitHub</span>
+                    <ArrowUpRight size={14} aria-hidden="true" />
+                  </a>
+                )}
+                {linkedinUrl && (
+                  <a
+                    href={linkedinUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold"
+                    style={{
+                      backgroundColor: "var(--color-main)",
+                      borderColor: "var(--color-border)",
+                      color: "var(--color-text-primary)",
+                    }}
+                  >
+                    <span>LinkedIn</span>
+                    <ArrowUpRight size={14} aria-hidden="true" />
+                  </a>
+                )}
+                {showCallLink && (
+                  <a
+                    href={callHref}
+                    className="md:hidden inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold"
+                    style={{
+                      backgroundColor: "var(--color-accent)",
+                      borderColor: "var(--color-accent)",
+                      color: "var(--color-on-accent)",
+                    }}
+                  >
+                    <Phone size={14} aria-hidden="true" />
+                    <span>Call me</span>
+                  </a>
+                )}
+              </div>
+            </div>
+
+            {/* Next Section Lead-in Card (touchdown happens in #footer Touchdown Pad) */}
+            <div
+              aria-hidden="true"
+              className="hidden lg:flex h-24 flex-col items-center justify-center rounded-3xl border border-dashed p-4 text-center"
+              style={{
+                backgroundColor: "color-mix(in srgb, var(--color-main) 65%, transparent)",
+                borderColor: "color-mix(in srgb, var(--color-accent) 45%, var(--color-border))",
+              }}
             >
-              Message
-            </label>
-            <textarea
-              id={messageId}
-              name="message"
-              rows={4}
-              required
-              maxLength={2000}
-              value={formState.message}
-              onChange={handleChange}
-              placeholder="Tell me about your project..."
-              className="w-full rounded-xl border px-4 py-3 text-base outline-none transition resize-y"
-              style={{
-                backgroundColor: "var(--color-main)",
-                borderColor: "var(--color-border)",
-                color: "var(--color-text-primary)",
-              }}
-            />
+              <span
+                className="font-mono text-[11px] uppercase tracking-[0.2em]"
+                style={{ color: "var(--color-accent)" }}
+              >
+                Final Drop Ahead · Superhero Landing on Launchpad ↓
+              </span>
+            </div>
           </div>
-
-          <div
-            id={statusId}
-            role="status"
-            aria-live="polite"
-            className="min-h-[1.5rem] text-sm font-medium"
-            style={{
-              color:
-                status.type === "error"
-                  ? "var(--color-error)"
-                  : status.type === "success"
-                    ? "var(--color-success)"
-                    : "var(--color-text-secondary)",
-            }}
-          >
-            {status.message}
-          </div>
-
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="btn btn-primary min-h-[44px] min-w-[44px] w-full sm:w-auto disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <Send size={16} aria-hidden="true" />
-            <span>{isSubmitting ? "Sending..." : "Send Message"}</span>
-          </button>
-        </form>
+        </div>
       </div>
     </div>
   );

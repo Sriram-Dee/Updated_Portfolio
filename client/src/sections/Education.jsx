@@ -1,164 +1,172 @@
-import { useState } from "react";
-import { Award, GraduationCap, MapPin } from "lucide-react";
-import { buildCloudinarySrcSet, optimizeImage } from "./shared/optimizeImage";
+import { Calendar, GraduationCap, MapPin } from "lucide-react";
+import { optimizeImage } from "./shared/optimizeImage";
 import { renderSafeLines } from "./shared/safeText";
+import { playTick } from "@/interactions/soundEngine";
 
-function InstitutionLogo({ logo, institution }) {
-  const [hasError, setHasError] = useState(false);
-  const logoSrc = optimizeImage(logo, { width: 128, height: 128 });
-  const srcSet = buildCloudinarySrcSet(logo, [64, 128, 256]);
-  const label = institution ? `${institution} logo` : "Institution logo";
-
-  return (
-    <div
-      className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border"
-      style={{
-        backgroundColor: "var(--color-surface-elevated)",
-        borderColor: "var(--color-border)",
-        color: "var(--color-accent)",
-      }}
-    >
-      {logoSrc && !hasError ? (
-        <img
-          src={logoSrc}
-          srcSet={srcSet || undefined}
-          sizes="64px"
-          width={64}
-          height={64}
-          loading="lazy"
-          decoding="async"
-          alt={label}
-          onError={() => setHasError(true)}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        <GraduationCap size={28} aria-hidden="true" />
-      )}
-    </div>
-  );
-}
-
-/**
- * Education section (`#education`) gated by `settings.showEducation === true`.
- * Wrapped in a `<section>` landmark by `PortfolioShell`, so renders an inner container
- * with `id={headingId}` on its `<h2>`.
- */
 export default function Education({
-  education,
-  settings,
+  education = [],
+  settings = {},
   data,
   headingId = "education-heading",
 }) {
-  const resolvedSettings = settings ?? data?.settings;
+  const resolvedSettings =
+    settings && Object.keys(settings).length > 0 ? settings : data?.settings || {};
   if (resolvedSettings?.showEducation !== true) {
     return null;
   }
 
-  const rawEntries = Array.isArray(education)
-    ? education
-    : Array.isArray(data?.education)
-      ? data.education
-      : [];
-
-  const entries = rawEntries.filter(
-    (entry) => entry && typeof entry === "object" && entry.enabled !== false
-  );
+  const rawList =
+    Array.isArray(education) && education.length > 0
+      ? education
+      : Array.isArray(data?.education)
+        ? data.education
+        : [];
+  const enabledItems = rawList.filter((item) => item && item.enabled !== false);
+  if (enabledItems.length === 0) return null;
 
   return (
-    <div className="container py-20 md:py-28 lg:pr-44 xl:pr-52">
+    <div className="container relative mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
       <div
-        className="mb-12 border-b pb-8"
-        style={{ borderColor: "var(--color-border)" }}
+        aria-hidden="true"
+        data-parallax-depth="0.4"
+        className="pointer-events-none select-none absolute -top-2 right-4 sm:right-10 font-display text-[5rem] sm:text-[9rem] leading-none opacity-[0.06]"
+        style={{ color: "var(--color-text-primary)" }}
       >
-        <p className="editorial-index mb-3">05 / Cloud &amp; Deployment · Foundation</p>
-        <h2
-          id={headingId}
-          className="editorial-h2"
-          style={{ color: "var(--color-text-primary)" }}
-        >
-          Education
-        </h2>
+        05
       </div>
 
-      {entries.length === 0 ? (
-        <p className="text-body mt-8">No education entries available.</p>
-      ) : (
-        <div
-          className="divide-y border-t border-b"
-          style={{ borderColor: "var(--color-border)" }}
-        >
-          {entries.map((edu, idx) => (
-            <article
-              key={edu.id || `${edu.institution || "edu"}-${idx}`}
-              className="bento-glow flex flex-col gap-5 py-7 sm:flex-row sm:items-start sm:py-8"
-              style={{ borderColor: "var(--color-border)" }}
-            >
-              <InstitutionLogo logo={edu.logo} institution={edu.institution} />
+      <div
+        aria-hidden="true"
+        data-landing-ledge="education"
+        className="section-ledge-line mb-10 h-[2px] w-full rounded-full"
+      />
 
-              <div className="min-w-0 flex-1">
-                <h3
-                  className="text-h3 break-words"
-                  style={{ color: "var(--color-text-primary)" }}
-                >
-                  {edu.degree}
-                </h3>
+      <div data-stagger-group="education" className="space-y-8">
+        <div data-stagger-item className="max-w-2xl space-y-2">
+          <span
+            className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em]"
+            style={{
+              backgroundColor: "var(--color-secondary)",
+              borderColor: "var(--color-border)",
+              color: "var(--color-accent)",
+            }}
+          >
+            <GraduationCap size={13} aria-hidden="true" />
+            Foundations · Stratum 05
+          </span>
+          <h2
+            id={headingId}
+            className="font-display text-3xl sm:text-5xl tracking-tight"
+            style={{ color: "var(--color-text-primary)" }}
+          >
+            Education
+          </h2>
+        </div>
 
-                {edu.institution && (
-                  <p
-                    className="mt-1 text-base font-medium break-words"
-                    style={{ color: "var(--color-text-secondary)" }}
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          {enabledItems.map((item, idx) => {
+            const logoUrl = optimizeImage(item.logo, {
+              width: 120,
+              height: 120,
+              crop: "fit",
+            });
+
+            return (
+              <article
+                key={item.id || `${item.institution}-${idx}`}
+                data-stagger-item
+                onMouseEnter={() => playTick(1020 + idx * 40)}
+                className="bento-glow flex flex-col gap-4 rounded-3xl border p-6 transition-transform hover:-translate-y-1"
+                style={{
+                  backgroundColor: "var(--color-secondary)",
+                  borderColor: "var(--color-border)",
+                }}
+              >
+                <div className="flex items-start gap-4">
+                  <div
+                    className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border p-1.5"
+                    style={{
+                      backgroundColor: "var(--color-main)",
+                      borderColor: "var(--color-border)",
+                    }}
                   >
-                    {edu.institution}
-                  </p>
-                )}
+                    {logoUrl ? (
+                      <img
+                        src={logoUrl}
+                        alt={`${item.institution} logo`}
+                        width={56}
+                        height={56}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-contain"
+                      />
+                    ) : (
+                      <GraduationCap
+                        size={26}
+                        style={{ color: "var(--color-accent)" }}
+                        aria-hidden="true"
+                      />
+                    )}
+                  </div>
 
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                  {edu.period && (
-                    <span
-                      className="inline-flex items-center rounded-full border px-3 py-1 font-semibold"
-                      style={{
-                        backgroundColor: "var(--color-surface-elevated)",
-                        borderColor: "var(--color-border)",
-                        color: "var(--color-text-primary)",
-                      }}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <h3
+                      className="font-display text-xl leading-snug"
+                      style={{ color: "var(--color-text-primary)" }}
                     >
-                      {edu.period}
+                      {item.degree}
+                    </h3>
+                    <p
+                      className="text-sm font-semibold"
+                      style={{ color: "var(--color-text-secondary)" }}
+                    >
+                      {item.institution}
+                    </p>
+                  </div>
+                </div>
+
+                <div
+                  className="flex flex-wrap items-center gap-3 text-xs font-mono"
+                  style={{ color: "var(--color-text-muted)" }}
+                >
+                  {item.period && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar size={13} aria-hidden="true" />
+                      {item.period}
                     </span>
                   )}
-
-                  {edu.location && (
-                    <span
-                      className="inline-flex items-center gap-1"
-                      style={{ color: "var(--color-text-muted)" }}
-                    >
-                      <MapPin size={14} aria-hidden="true" />
-                      <span>{edu.location}</span>
+                  {item.location && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <MapPin size={13} aria-hidden="true" />
+                      {item.location}
                     </span>
                   )}
-
-                  {edu.grade && (
+                  {item.grade && (
                     <span
-                      className="inline-flex items-center gap-1 rounded-full border px-3 py-1 font-medium"
+                      className="rounded-full px-2.5 py-0.5 font-semibold"
                       style={{
-                        borderColor: "var(--color-accent)",
+                        backgroundColor: "color-mix(in srgb, var(--color-accent) 18%, transparent)",
                         color: "var(--color-accent)",
                       }}
                     >
-                      <Award size={13} aria-hidden="true" />
-                      <span>{edu.grade}</span>
+                      {item.grade}
                     </span>
                   )}
                 </div>
 
-                {edu.description &&
-                  renderSafeLines(edu.description, {
-                    className: "mt-4 text-sm text-[var(--color-text-secondary)]",
-                  })}
-              </div>
-            </article>
-          ))}
+                {item.description && (
+                  <div
+                    className="text-sm leading-relaxed"
+                    style={{ color: "var(--color-text-secondary)" }}
+                  >
+                    {renderSafeLines(item.description)}
+                  </div>
+                )}
+              </article>
+            );
+          })}
         </div>
-      )}
+      </div>
     </div>
   );
 }

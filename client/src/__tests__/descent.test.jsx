@@ -180,13 +180,14 @@ describe("DS-03 & DS-04: DescentStage, choreography, and phone anchor", () => {
       "fall-3.webp",
       "fall-4.webp",
       "landed.webp",
+      "idle.webp",
     ];
     forbidden.forEach((file) => {
       expect(html).not.toContain(file);
     });
   });
 
-  it("renders all 7 character pose images with 1200x1600 dimensions, empty alt, and lazy loading below the fold", () => {
+  it("renders all character pose images with 1200x1600 dimensions, empty alt, and lazy loading below the fold", () => {
     fixturesEl = mountSectionFixtures();
     const { container } = render(
       <DescentStage visibleSections={ALL_SECTIONS} data={{ experience: [] }} />
@@ -213,7 +214,7 @@ describe("DS-03 & DS-04: DescentStage, choreography, and phone anchor", () => {
     );
     expect(seatedImg).not.toHaveAttribute("loading", "lazy");
 
-    ["fall1", "fall2", "fall3", "fall4", "landed"].forEach((key) => {
+    ["fall1", "fall2", "fall3", "fall4", "landed", "idle"].forEach((key) => {
       const img = container.querySelector(
         `img[src="${CHARACTER_POSES[key]}"]`
       );

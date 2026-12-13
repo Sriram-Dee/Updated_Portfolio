@@ -2,7 +2,7 @@
 
 > **Owner:** `interaction-agent` (`client/src/interactions/`)
 > **Dependencies:** `specs/00-audit.md`, `specs/02-theme.md`, `specs/04-descent.md`, `specs/05-sections.md`, `specs/07-quality.md`
-> **Scope:** Physics-driven Phone on Charger Cable (`Hero` character hand attachment) and plain HTML `<canvas>` Flappy Rocket game (`Footer` launchpad slot).
+> **Scope:** Physics-driven Phone on Charger Cable (`Hero` character hand attachment) and plain HTML `<canvas>` Chrome-Dino `CharacterRunner` game (`Footer` launchpad track) plus procedural Web Audio SFX (`soundEngine.js`).
 
 ---
 
@@ -37,21 +37,19 @@ Dragging the phone shall work smoothly on desktop and touch devices without ever
 
 ---
 
-### R-IN-04: Flappy Rocket — Plain Canvas Engine & Lazy Loading
-Flappy Rocket shall be implemented in `client/src/interactions/` using a plain HTML `<canvas>` (~150 lines for the core game loop/renderer, zero game libraries) and lazy-loaded into the Footer launchpad slot.
+### R-IN-04: Character Runner — Plain Canvas Engine & Lazy Loading
+`CharacterRunner` (`client/src/interactions/CharacterRunner.jsx` + `runnerEngine.js`) replaces Flappy Rocket with a full-width Chrome-Dino-style runner starring Sriram's sprites (`run1`, `run2`, `jump`, `duck`), preloaded on Footer approach and visually revealed on `Start Run · Jump Into Track`.
 
-- **AC-IN-04.1:** WHEN the initial `/` bundle builds THE SYSTEM SHALL emit `FlappyRocket` in a separate lazy-loaded chunk (`React.lazy`) excluded from the initial `< 200 KB` gzip JavaScript budget.
-- **AC-IN-04.2:** WHEN `FlappyRocket` mounts in `#footer` / `<footer>` THE SYSTEM SHALL render a crisp, theme-styled `<canvas>` scaled for `devicePixelRatio` with zero horizontal overflow at `360px` through `1440px` widths and zero third-party game engine dependencies.
+- **AC-IN-04.1:** WHEN the initial `/` bundle builds THE SYSTEM SHALL emit `CharacterRunner` in a separate lazy-loaded chunk (`React.lazy`) excluded from the initial `< 200 KB` gzip JavaScript budget.
+- **AC-IN-04.2:** WHEN `CharacterRunner` renders in `#footer` / `<footer>` THE SYSTEM SHALL draw a crisp DPR-scaled full-width `<canvas>` with zero horizontal overflow (`360px`–`1440px`) and zero third-party game engine dependencies.
 
 ---
 
-### R-IN-05: Flappy Rocket — Gameplay, Scoring & Local Persistence
-Visitors shall pilot the rocket through gap obstacles using tap, click, or keyboard controls, scoring `+1` per gap passed with their best score persisted locally.
+### R-IN-05: Character Runner — Gameplay, Keyboard Focus, Scoring & Local Persistence
+Visitors control Sriram jumping over ground obstacles (`404`, `ERR`, `500`) and ducking under aerial `BUG`/`CORS` drones using `Space` / `↑` (immediately active after launching from Footer), `↓`, or `44x44px` touch buttons, persisting best score in `localStorage`.
 
-- **AC-IN-05.1:** WHEN the game is in `idle` or `gameover` state THE SYSTEM SHALL display a visible `"Start"` (or `"Restart"`) button with at least a `44x44` px touch target; activating it starts a fresh run with score `0`.
-- **AC-IN-05.2:** WHEN the game is in `playing` state and the visitor taps/clicks the canvas or presses `Space` or `ArrowUp` THE SYSTEM SHALL apply upward thrust to the rocket while preventing default page scroll only for those active game keypresses while focused.
-- **AC-IN-05.3:** WHEN the rocket passes the horizontal midpoint of an obstacle gap without colliding THE SYSTEM SHALL increment the current score by `1` and, if the score exceeds the stored best score, update `localStorage` under a dedicated key (e.g., `portfolio_v3_flappy_best`) guarded by `try/catch`.
-- **AC-IN-05.4:** WHEN the rocket collides with an obstacle or canvas ceiling/floor THE SYSTEM SHALL transition to `gameover`, display final and best scores, and provide the `"Restart"` button without calling any server leaderboard endpoint.
+- **AC-IN-05.1:** WHEN clicking `Start Run · Jump Into Track` in Footer THE SYSTEM SHALL reveal `CharacterRunner`, start the run immediately, transfer focus to the runner, and handle `Space` / `ArrowUp` / `ArrowDown` keys via `window` listener while open & visible.
+- **AC-IN-05.2:** WHEN distance/score increases or exceeds `RUNNER_BEST_SCORE_KEY` THE SYSTEM SHALL update `localStorage` under `portfolio_v3_runner_best` guarded by `try/catch`.
 
 ---
 

@@ -1,39 +1,36 @@
-import { useState } from "react";
-import {
-  getSkillIcon,
-  resolveCategoryIconComponent,
-} from "./shared/skillIcons";
+import { useMemo, useState } from "react";
+import { Cpu } from "lucide-react";
+import { getSkillIcon } from "./shared/skillIcons";
 import { playTick } from "@/interactions/soundEngine";
 
 const CANONICAL_CATEGORY_ORDER = [
-  "frontend",
-  "backend",
-  "devops",
-  "ai engineering",
-  "tools",
+  "Frontend",
+  "Backend",
+  "DevOps",
+  "AI Engineering",
+  "Tools",
 ];
 
-function extractEnabledSkills(entries) {
+function getEnabledSkills(entries) {
   if (!Array.isArray(entries)) return [];
-
-  const result = [];
   const seen = new Set();
+  const result = [];
 
-  for (const item of entries) {
-    if (typeof item === "string") {
-      const name = item.trim();
+  for (const entry of entries) {
+    if (typeof entry === "string") {
+      const name = entry.trim();
       if (name && !seen.has(name.toLowerCase())) {
         seen.add(name.toLowerCase());
-        result.push({ name });
+        result.push({ name, enabled: true });
       }
       continue;
     }
 
-    if (item && typeof item === "object" && item.enabled !== false) {
-      const name = typeof item.name === "string" ? item.name.trim() : "";
+    if (entry && typeof entry === "object" && entry.enabled !== false) {
+      const name = typeof entry.name === "string" ? entry.name.trim() : "";
       if (name && !seen.has(name.toLowerCase())) {
         seen.add(name.toLowerCase());
-        result.push({ name });
+        result.push({ name, enabled: true });
       }
     }
   }
@@ -41,188 +38,175 @@ function extractEnabledSkills(entries) {
   return result;
 }
 
-function getOrderedSkillCategories(skillsMap) {
-  if (!skillsMap || typeof skillsMap !== "object" || Array.isArray(skillsMap)) {
-    return [];
-  }
+export default function Skills({ skills = {}, headingId = "skills-heading" }) {
+  const [activeCategory, setActiveCategory] = useState("All");
 
-  const entries = Object.entries(skillsMap)
-    .map(([category, items]) => ({
-      category,
-      items: extractEnabledSkills(items),
-    }))
-    .filter((group) => group.items.length > 0);
+  const safeCategories = useMemo(() => {
+    if (!skills || typeof skills !== "object") return [];
+    const keys = Object.keys(skills);
+    const orderedKeys = [
+      ...CANONICAL_CATEGORY_ORDER.filter((key) => keys.includes(key)),
+      ...keys.filter((key) => !CANONICAL_CATEGORY_ORDER.includes(key)),
+    ];
+    return orderedKeys
+      .map((category) => ({
+        category,
+        items: getEnabledSkills(skills[category]),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [skills]);
 
-  return entries.sort((a, b) => {
-    const aIdx = CANONICAL_CATEGORY_ORDER.indexOf(
-      a.category.toLowerCase().trim(),
-    );
-    const bIdx = CANONICAL_CATEGORY_ORDER.indexOf(
-      b.category.toLowerCase().trim(),
-    );
+  const filteredCategories = useMemo(() => {
+    if (activeCategory === "All") return safeCategories;
+    return safeCategories.filter((g) => g.category === activeCategory);
+  }, [safeCategories, activeCategory]);
 
-    if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
-    if (aIdx !== -1) return -1;
-    if (bIdx !== -1) return 1;
-    return 0;
-  });
-}
-
-/**
- * Skills section (`#skills`) rendered inside PortfolioShell's `<section id="skills">`.
- * Architectural stack matrix with numbered category cards, accent hairlines, and grouped chips.
- */
-export default function Skills({
-  skills,
-  data,
-  headingId = "skills-heading",
-}) {
-  const resolvedSkills = skills ?? data?.skills;
-  const groups = getOrderedSkillCategories(resolvedSkills);
-  const [selectedDomain, setSelectedDomain] = useState("ALL");
-
-  const visibleGroups =
-    selectedDomain === "ALL"
-      ? groups
-      : groups.filter((group) => group.category === selectedDomain);
+  if (safeCategories.length === 0) return null;
 
   return (
-    <div className="container py-20 md:py-28 lg:pr-44 xl:pr-52">
+    <div className="container relative mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 md:pl-28 lg:pl-36">
+      {/* Parallax Watermark */}
       <div
-        className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b pb-8"
-        style={{ borderColor: "var(--color-border)" }}
+        aria-hidden="true"
+        data-parallax-depth="0.4"
+        className="pointer-events-none select-none absolute -top-2 right-4 sm:right-10 font-display text-[5rem] sm:text-[9rem] leading-none opacity-[0.06]"
+        style={{ color: "var(--color-text-primary)" }}
       >
-        <div>
-          <p className="editorial-index mb-3">02 / Tooling &amp; Frameworks</p>
-          <h2 id={headingId} className="editorial-h2 text-primary">
-            Skills &amp; Tech Stack
-          </h2>
-        </div>
-        {groups.length > 0 && (
-          <p
-            className="font-mono text-xs font-semibold uppercase tracking-wider"
-            style={{ color: "var(--color-text-secondary)" }}
-          >
-            {groups.length} active domains
-          </p>
-        )}
+        02
       </div>
 
-      {groups.length > 1 && (
-        <div
-          role="group"
-          aria-label="Filter skills by domain"
-          className="mb-8 flex flex-wrap gap-2"
-        >
-          {["ALL", ...groups.map((g) => g.category)].map((domain) => {
-            const active = selectedDomain === domain;
-            return (
-              <button
-                key={domain}
-                type="button"
-                aria-pressed={active}
-                onMouseEnter={() => playTick(1080)}
-                onClick={() => {
-                  playTick(880);
-                  setSelectedDomain(domain);
-                }}
-                className="inline-flex min-h-[44px] items-center rounded-full border px-4 py-2 font-mono text-xs font-semibold tracking-wider uppercase transition-all"
-                style={{
-                  backgroundColor: active
-                    ? "var(--color-accent)"
-                    : "var(--color-secondary)",
-                  borderColor: active
-                    ? "var(--color-accent)"
-                    : "var(--color-border)",
-                  color: active
-                    ? "var(--color-on-accent)"
-                    : "var(--color-text-primary)",
-                }}
-              >
-                {domain === "ALL" ? "All Domains" : domain}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <div
+        aria-hidden="true"
+        data-landing-ledge="skills"
+        className="section-ledge-line mb-10 h-[2px] w-full rounded-full"
+      />
 
-      {groups.length === 0 ? (
-        <div className="studio-card rounded-2xl p-6 text-body">
-          No skills configured yet.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-x-8 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
-          {visibleGroups.map(({ category, items }, groupIndex) => {
-            const CategoryIcon = resolveCategoryIconComponent(category);
-            return (
-              <div
-                key={category}
-                className="bento-glow relative flex flex-col border-t-2 pt-5"
-                style={{ borderColor: "var(--color-accent)" }}
-              >
+      <div data-stagger-group="skills" className="space-y-8">
+        <div data-stagger-item className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div className="space-y-2 max-w-2xl">
+            <span
+              className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em]"
+              style={{
+                backgroundColor: "var(--color-secondary)",
+                borderColor: "var(--color-border)",
+                color: "var(--color-accent)",
+              }}
+            >
+              <Cpu size={13} aria-hidden="true" />
+              Skills · Stratum 02
+            </span>
+            <h2
+              id={headingId}
+              className="font-display text-3xl sm:text-5xl tracking-tight"
+              style={{ color: "var(--color-text-primary)" }}
+            >
+              Technologies &amp; frameworks
+            </h2>
+          </div>
 
-                <div className="mb-5 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <span
-                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border"
-                      style={{
-                        backgroundColor: "var(--color-surface-elevated)",
-                        borderColor: "var(--color-border)",
-                        color: "var(--color-accent)",
-                      }}
-                    >
-                      <CategoryIcon className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <div>
-                      <span className="editorial-index block text-[10px]">
-                        {String(groupIndex + 1).padStart(2, "0")}
-                      </span>
-                      <h3 className="text-h3 text-primary">{category}</h3>
-                    </div>
-                  </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter skills by domain">
+            {["All", ...safeCategories.map((c) => c.category)].map((tab) => {
+              const selected = activeCategory === tab;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => {
+                    playTick(980);
+                    setActiveCategory(tab);
+                  }}
+                  aria-pressed={selected}
+                  className="inline-flex min-h-[44px] items-center rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all"
+                  style={
+                    selected
+                      ? {
+                          backgroundColor: "var(--color-accent)",
+                          borderColor: "var(--color-accent)",
+                          color: "var(--color-on-accent)",
+                        }
+                      : {
+                          backgroundColor: "var(--color-secondary)",
+                          borderColor: "var(--color-border)",
+                          color: "var(--color-text-secondary)",
+                        }
+                  }
+                >
+                  {tab}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          {filteredCategories.map(({ category, items }, idx) => (
+            <div
+              key={category}
+              role="region"
+              aria-labelledby={`skills-cat-${category.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+              data-stagger-item={activeCategory === "All" ? "" : undefined}
+              className="bento-glow rounded-3xl border p-5 sm:p-6 transition-transform hover:-translate-y-1"
+              style={{
+                backgroundColor: "var(--color-secondary)",
+                borderColor: "var(--color-border)",
+              }}
+            >
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
                   <span
-                    className="rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums"
+                    aria-hidden="true"
+                    className="font-mono text-xs rounded-md px-2 py-0.5"
                     style={{
-                      backgroundColor: "var(--color-surface-elevated)",
-                      borderColor: "var(--color-border)",
-                      color: "var(--color-text-secondary)",
+                      backgroundColor: "color-mix(in srgb, var(--color-accent) 16%, transparent)",
+                      color: "var(--color-accent)",
                     }}
                   >
-                    {items.length}
+                    0{idx + 1}
                   </span>
+                  <h3
+                    id={`skills-cat-${category.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+                    className="font-display text-lg sm:text-xl"
+                    style={{ color: "var(--color-text-primary)" }}
+                  >
+                    {category}
+                  </h3>
                 </div>
-
-                <ul
-                  className="flex flex-wrap gap-2"
-                  aria-label={`${category} skills`}
+                <span
+                  className="text-xs font-mono"
+                  style={{ color: "var(--color-text-muted)" }}
                 >
-                  {items.map(({ name }, itemIdx) => (
-                    <li
-                      key={name}
-                      onMouseEnter={() => playTick(880 + (itemIdx % 6) * 60)}
-                      className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition-transform duration-200 hover:-translate-y-0.5"
+                  {items.length} tools
+                </span>
+              </div>
+
+              <ul className="flex flex-wrap gap-2.5">
+                {items.map((skill) => (
+                  <li key={skill.name}>
+                    <span
+                      onMouseEnter={() => playTick(1220)}
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-2xl border px-3.5 py-2 text-sm font-medium transition-all hover:-translate-y-0.5"
                       style={{
-                        backgroundColor: "var(--color-surface-elevated)",
+                        backgroundColor: "var(--color-main)",
                         borderColor: "var(--color-border)",
                         color: "var(--color-text-primary)",
                       }}
                     >
                       <span
-                        className="inline-flex shrink-0 items-center"
+                        className="inline-flex shrink-0"
                         style={{ color: "var(--color-accent)" }}
                         aria-hidden="true"
                       >
-                        {getSkillIcon(name)}
+                        {getSkillIcon(skill.name)}
                       </span>
-                      <span>{name}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
+                      <span>{skill.name}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
-      )}
+      </div>
     </div>
   );
 }

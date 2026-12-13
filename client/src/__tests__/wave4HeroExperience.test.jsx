@@ -4,6 +4,7 @@ import Hero from "@/sections/Hero";
 import Experience from "@/sections/Experience";
 import { PhoneOnCable } from "@/interactions/PhoneOnCable";
 import * as choreography from "@/descent/descentRegistry";
+import { CHARACTER_PHONE_ANCHOR } from "@/descent/characterContract";
 
 describe("Wave 4: Hero (SC-02), Phone Hero Detach (IN-02) & Experience (SC-08)", () => {
   describe("SC-02: Hero section", () => {
@@ -48,8 +49,8 @@ describe("Wave 4: Hero (SC-02), Phone Hero Detach (IN-02) & Experience (SC-08)",
 
       const anchor = container.querySelector('[data-phone-anchor="true"]');
       expect(anchor).not.toBeNull();
-      expect(anchor.style.left).toBe("72%");
-      expect(anchor.style.top).toBe("54%");
+      expect(anchor.style.left).toBe(`${CHARACTER_PHONE_ANCHOR.xPct}%`);
+      expect(anchor.style.top).toBe(`${CHARACTER_PHONE_ANCHOR.yPct}%`);
 
       expect(screen.getByTestId("phone-hit-target")).toHaveAttribute(
         "aria-label",

@@ -1,10 +1,11 @@
-export { FlappyRocket } from "./FlappyRocket";
+export { CharacterRunner } from "./CharacterRunner";
 export { MagneticCursor } from "./MagneticCursor";
 export { PhoneOnCable } from "./PhoneOnCable";
 export {
   isSoundEnabled,
   playChime,
   playCrash,
+  playLandingImpact,
   playPluck,
   playScore,
   playThrust,
@@ -16,18 +17,20 @@ export {
   toggleSound,
 } from "./soundEngine";
 export {
-  BEST_SCORE_STORAGE_KEY,
-  FLAPPY_LOGICAL_HEIGHT,
-  FLAPPY_LOGICAL_WIDTH,
-  applyRocketThrust,
-  createFlappyState,
-  readBestScore,
-  readThemeColors,
-  renderFlappyCanvas,
-  startFlappyRun,
-  stepFlappyEngine,
-  writeBestScore,
-} from "./flappyEngine";
+  RUNNER_BEST_SCORE_KEY,
+  RUNNER_GROUND_Y,
+  RUNNER_LOGICAL_HEIGHT,
+  RUNNER_LOGICAL_WIDTH,
+  createRunnerState,
+  duckRunner,
+  jumpRunner,
+  readRunnerBestScore,
+  readRunnerThemeColors,
+  renderRunnerCanvas,
+  startRunner,
+  stepRunnerEngine,
+  writeRunnerBestScore,
+} from "./runnerEngine";
 export {
   PHONE_PHYSICS_DEFAULTS,
   applyImpulse,

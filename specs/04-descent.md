@@ -7,7 +7,7 @@
 
 ## 1. Design Note
 
-V3 reimagines the portfolio scroll as a continuous descent through a **developer stack**: the illustrated character starts seated at a desk inside the Hero (`browser` layer), stands/drops out of the chair (`chair-empty`), falls through `frontend`, `tooling & frameworks`, `API layer`, `database` (where the experience stops connect along a data path), and `cloud & deployment`, and finally touches down on the `launchpad` in `Get in touch` / `Footer` (where the Flappy Rocket game sits).
+V3 reimagines the portfolio scroll as a continuous descent through a **developer stack**: Sriram's likeness character starts seated at a swivel chair inside the Hero (`browser` layer), steps cleanly out of the chair (`chair-empty`), falls diagonally with wind-streak effects across `frontend`, `tooling & frameworks`, `API layer`, `database` (where the experience stops connect along a data path), and `cloud & deployment`, slams onto the large Footer `launchpad` (`landed.webp` superhero landing -> `idle.webp`), and leaps into the full-width `CharacterRunner` track on click.
 
 All choreography is driven by **GSAP ScrollTrigger** inside `gsap.matchMedia()` and `gsap.context()`, animating **only `transform` and `opacity`** with **zero per-frame React state updates** (`useRef` + direct DOM / CSS variable writes). Full pinned scenes apply at tablet/desktop (`>= 768px`), mobile (`< 768px`) runs an unpinned lighter descent without horizontal overflow, and `prefers-reduced-motion: reduce` falls back to static poses with scroll animation disabled.
 
@@ -37,14 +37,12 @@ Each section shell (`specs/03-app-shell.md`) hosts a corresponding architectural
 
 ### R2. Character Pose Assets & Preloading Contract
 
-1. Store **7 transparent WebP assets** in `client/public/images/character/`, each at **`1200x1600`** (`3:4` aspect ratio, consistent character scale and framing):
-   - `seated.webp` — Seated at desk; right hand is empty and positioned at the phone attachment anchor (R4).
+1. Store transparent RGBA WebP assets in `client/public/images/character/`, with full-size descent/idle poses at **`1200x1600`** (`3:4` aspect ratio, plus `450x600` `seated-mobile.webp`) and 4 runner sprites (`runner-run-1.webp`, `runner-run-2.webp`, `runner-jump.webp`, `runner-duck.webp`):
+   - `seated.webp` — Seated in chair; outstretched right fingertips sit at `CHARACTER_PHONE_ANCHOR` (`xPct: 10.5`, `yPct: 36.56`, pixel `(126, 585)` on `1200x1600`).
    - `chair-empty.webp` — Empty desk chair remaining in `#hero` once the character drops into the descent.
-   - `fall-1.webp` — Descent frame 1 (initial drop).
-   - `fall-2.webp` — Descent frame 2 (mid-fall).
-   - `fall-3.webp` — Descent frame 3 (angled drift / corner tuck).
-   - `fall-4.webp` — Descent frame 4 (landing prep).
-   - `landed.webp` — Grounded pose on the launchpad in `#contact` / `#footer`.
+   - `fall-1.webp`..`fall-4.webp` — Descent frames cycled smoothly across section trajectories.
+   - `landed.webp` — 3-point superhero landing pose on the large Footer launchpad.
+   - `idle.webp` — Standing idle pose shown after superhero landing until launching `CharacterRunner`.
 2. **Placeholder Art:** Until the human provides final illustrations, generate 7 clean transparent placeholder `1200x1600` WebP images matching the exact filenames, dimensions, and `seated.webp` right-hand anchor coordinates so all sizing, layout, and ScrollTrigger swaps can be built and tested.
 3. **Image Attributes & Preloading:**
    - Preload **only** `seated.webp` in `client/index.html` (`<link rel="preload" as="image" type="image/webp" href="/images/character/seated.webp">`).
@@ -89,8 +87,8 @@ Create the descent controller in `client/src/descent/` (e.g., `DescentStage.jsx`
 To coordinate with `interaction-agent` (`specs/06-interactions.md`) for the phone-on-charger-cable hanging from the character's hand:
 1. Export a shared anchor contract constant in `client/src/descent/characterContract.js`:
    - `CHARACTER_ASPECT_RATIO = 3 / 4` (`1200x1600`)
-   - `CHARACTER_PHONE_ANCHOR = { xPct: 72, yPct: 54 }` (normalized percentage coordinates from the top-left of the rendered `seated.webp` frame, corresponding to pixel `(864, 864)` on `1200x1600`).
-2. Render a positioned anchor container (`data-phone-anchor="true"`, `style={{ left: "72%", top: "54%" }}`) inside the `#hero` character wrapper (whose dimensions match the rendered `seated.webp` image box via `aspect-[3/4]`) so the interactive phone cable mounts cleanly at every responsive breakpoint.
+   - `CHARACTER_PHONE_ANCHOR = { xPct: 10.5, yPct: 36.56, xPx: 126, yPx: 585 }` (normalized percentage coordinates from the top-left of `seated.webp` matching Sriram's outstretched right fingertips).
+2. Render a positioned anchor container (`data-phone-anchor="true"`, `style={{ left: "10.5%", top: "36.56%" }}`) inside the `#hero` character wrapper (whose dimensions match the rendered `seated.webp` image box via `aspect-[3/4]`) so the interactive phone cable mounts cleanly at every responsive breakpoint.
 3. Expose a `seatedVisible` / `onLeaveDesk` signal (ref/callback or Intersection/ScrollTrigger boundary) so the hanging phone smoothly hides or fades (`opacity`) when the character detaches from the desk into `fall-1`, and reappears when scrolling back to `seated` in `#hero` (or remains visible statically under `prefers-reduced-motion: reduce`).
 
 **Acceptance Criteria:**

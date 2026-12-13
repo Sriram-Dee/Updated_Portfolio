@@ -322,8 +322,10 @@ describe("SH-04: PortfolioShell & Navbar", () => {
 
       sections.forEach((section) => {
         expect(section).toHaveAttribute("aria-labelledby");
-        expect(section.className).toContain("min-h-[100dvh]");
+        expect(section.className).toContain("overflow-x-clip");
+        expect(section.className).toContain("scroll-mt-24");
       });
+      expect(sections[0].className).toContain("min-h-[100dvh]");
 
       const footer = container.querySelector("footer#footer");
       expect(footer).toBeInTheDocument();

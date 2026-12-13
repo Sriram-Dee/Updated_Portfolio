@@ -1,159 +1,179 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { CHARACTER_DIMENSIONS, CHARACTER_POSES } from "./characterContract";
-import HeroCharacterSlot from "./HeroCharacterSlot";
+/* eslint-disable react-refresh/only-export-components */
+import { useEffect, useRef, useState } from "react";
+import {
+  CHARACTER_DIMENSIONS,
+  CHARACTER_POSES,
+} from "./characterContract";
+import { HeroCharacterSlot } from "./HeroCharacterSlot";
 import {
   getHeroSeatedVisibility,
   subscribeHeroSeatedVisibility,
   subscribeHeroSlotPresence,
-  useDescentChoreography,
-} from "./useDescentChoreography";
+} from "./descentRegistry";
+import { useDescentChoreography } from "./useDescentChoreography";
 
-const DESCENT_POSE_LIST = [
-  { key: "fall1", src: CHARACTER_POSES.fall1 },
-  { key: "fall2", src: CHARACTER_POSES.fall2 },
-  { key: "fall3", src: CHARACTER_POSES.fall3 },
-  { key: "fall4", src: CHARACTER_POSES.fall4 },
-  { key: "landed", src: CHARACTER_POSES.landed },
-];
+export { HeroCharacterSlot, getHeroSeatedVisibility, subscribeHeroSeatedVisibility };
+
+const DESCENT_POSE_KEYS = ["fall1", "fall2", "fall3", "fall4", "landed", "idle"];
 
 /**
- * Coordinates the scroll-linked character descent across visible sections.
- * Renders the falling/landed character stage and a fallback `#hero` character
- * slot whenever `Hero` (`SC-02`) has not mounted an external `HeroCharacterSlot`.
+ * Full-page fixed character descent overlay + reduced-motion static landing badge.
+ * Cross-fades `fall-1..4` across parabolic section ledges, slams down with a
+ * 3-point Superhero Landing (`landed.webp` + shockwave ring), and transforms cleanly
+ * into Sriram's calm standing `idle.webp` pose at the footer launchpad.
  */
-export function DescentStage({ visibleSections = [], data = null }) {
+export function DescentStage({
+  visibleSections = [],
+  data = {},
+  sectionsReady = true,
+}) {
+  const rootRef = useRef(null);
   const characterStageRef = useRef(null);
   const staticLandedRef = useRef(null);
-  const poseRefs = useRef({});
-
-  const fallbackChairRef = useRef(null);
-  const fallbackSeatedRef = useRef(null);
-  const fallbackPhoneAnchorRef = useRef(null);
-
-  const fallbackHeroRefs = useMemo(
-    () => ({
-      chairRef: fallbackChairRef,
-      seatedRef: fallbackSeatedRef,
-      phoneAnchorRef: fallbackPhoneAnchorRef,
-    }),
-    []
-  );
+  const shockwaveRef = useRef(null);
+  const poseRefs = useRef({
+    fall1: null,
+    fall2: null,
+    fall3: null,
+    fall4: null,
+    landed: null,
+    idle: null,
+  });
 
   const [hasExternalHeroSlot, setHasExternalHeroSlot] = useState(false);
 
-  useEffect(() => {
-    return subscribeHeroSlotPresence(setHasExternalHeroSlot);
-  }, []);
+  useEffect(() => subscribeHeroSlotPresence(setHasExternalHeroSlot), []);
 
   useDescentChoreography({
-    visibleSections,
-    data,
+    rootRef,
     characterStageRef,
     staticLandedRef,
+    shockwaveRef,
     poseRefs,
-    fallbackHeroRefs,
-    hasExternalHeroSlot,
+    visibleSections,
+    sectionsReady,
+    experienceCount: Array.isArray(data?.experience) ? data.experience.length : 0,
   });
 
   return (
     <div
+      ref={rootRef}
       data-testid="descent-stage"
-      data-descent-stage="true"
-      className="pointer-events-none absolute inset-0 z-20 overflow-x-clip select-none"
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-30 overflow-x-clip"
     >
-      {/* Fallback hero character slot when Hero (SC-02) has not mounted its own slot */}
-      {!hasExternalHeroSlot && visibleSections.includes("hero") && (
-        <div
-          data-testid="descent-hero-slot"
-          className="pointer-events-none absolute top-16 right-4 left-4 flex justify-end md:top-20 md:right-12 md:left-auto"
-        >
-          <HeroCharacterSlot
-            registerWithDescent={false}
-            refsOverride={fallbackHeroRefs}
-          />
+      {/* Fallback Hero slot for standalone DescentStage harnesses/tests */}
+      {!hasExternalHeroSlot && (
+        <div className="sr-only">
+          <HeroCharacterSlot isFallback />
         </div>
       )}
 
-      {/* Fixed falling/landed character stage driven by GSAP ScrollTrigger via refs */}
+      {/* Animated scroll-driven character container with zero React re-renders per frame */}
       <div
         ref={characterStageRef}
         data-testid="descent-character-stage"
-        aria-hidden="true"
-        className="pointer-events-none fixed right-3 bottom-6 z-30 aspect-[3/4] w-28 sm:w-32 md:right-8 md:bottom-8 md:w-56 lg:right-10 lg:w-64 xl:right-14 xl:w-72"
-        style={{ opacity: 0, transform: "translate3d(0px, 0px, 0)" }}
+        className="pointer-events-none fixed left-1/2 top-[52%] z-30 w-28 sm:w-36 md:w-52 lg:w-64 aspect-[3/4] -translate-x-1/2 -translate-y-1/2"
+        style={{ opacity: 0 }}
       >
-        {/* Atmospheric orbital ring & slipstream aura behind falling character */}
-        <svg
-          viewBox="0 0 240 320"
-          aria-hidden="true"
-          className="descent-slipstream pointer-events-none absolute inset-0 h-full w-full opacity-55"
+        {/* Dynamic airborne speed lines & slipstream halo around character while descending */}
+        <div
+          data-falling-fx="true"
+          className="pointer-events-none absolute -inset-x-6 -inset-y-8 overflow-visible"
+          style={{
+            opacity: 1,
+            background:
+              "radial-gradient(closest-side, color-mix(in srgb, var(--color-accent) 16%, transparent) 0%, transparent 72%)",
+          }}
         >
-          <circle
-            cx="120"
-            cy="155"
-            r="84"
-            fill="none"
-            stroke="var(--color-accent)"
-            strokeWidth="1"
-            strokeDasharray="6 8"
-            opacity="0.45"
+          <span
+            className="falling-wind-streak absolute left-[8%] top-[18%] h-14 w-[2px] rounded-full"
+            style={{
+              background:
+                "linear-gradient(180deg, var(--color-accent), transparent)",
+              animationDelay: "0s",
+            }}
           />
-          <circle
-            cx="120"
-            cy="155"
-            r="104"
-            fill="none"
-            stroke="var(--color-border)"
-            strokeWidth="1"
-            strokeDasharray="2 10"
-            opacity="0.55"
+          <span
+            className="falling-wind-streak-alt absolute left-[22%] top-[52%] h-11 w-[2px] rounded-full"
+            style={{
+              background:
+                "linear-gradient(180deg, var(--color-accent-secondary), transparent)",
+              animationDelay: "0.18s",
+            }}
           />
-          <line x1="56" y1="24" x2="56" y2="86" stroke="var(--color-accent)" strokeWidth="1.2" opacity="0.35" strokeLinecap="round" />
-          <line x1="186" y1="36" x2="186" y2="104" stroke="var(--color-accent)" strokeWidth="1.2" opacity="0.35" strokeLinecap="round" />
-          <line x1="120" y1="8" x2="120" y2="52" stroke="var(--color-accent)" strokeWidth="1" opacity="0.25" strokeLinecap="round" />
-        </svg>
+          <span
+            className="falling-wind-streak absolute right-[10%] top-[24%] h-16 w-[2px] rounded-full"
+            style={{
+              background:
+                "linear-gradient(180deg, var(--color-accent), transparent)",
+              animationDelay: "0.1s",
+            }}
+          />
+          <span
+            className="falling-wind-streak-alt absolute right-[24%] top-[58%] h-12 w-[2px] rounded-full"
+            style={{
+              background:
+                "linear-gradient(180deg, var(--color-accent-tertiary), transparent)",
+              animationDelay: "0.31s",
+            }}
+          />
+          <span
+            className="falling-wind-streak absolute left-[48%] top-[8%] h-10 w-[1.5px] rounded-full"
+            style={{
+              background:
+                "linear-gradient(180deg, var(--color-accent), transparent)",
+              animationDelay: "0.24s",
+            }}
+          />
+        </div>
 
-        {DESCENT_POSE_LIST.map(({ key, src }) => (
+        {/* Superhero landing shockwave ring at ground contact */}
+        <div
+          ref={shockwaveRef}
+          data-landing-shockwave="true"
+          className="landing-shockwave-ring pointer-events-none absolute inset-x-4 bottom-2 h-8"
+          style={{ opacity: 0 }}
+        />
+
+        {DESCENT_POSE_KEYS.map((key) => (
           <img
             key={key}
             ref={(el) => {
               poseRefs.current[key] = el;
             }}
-            src={src}
+            src={CHARACTER_POSES[key]}
+            alt=""
             width={CHARACTER_DIMENSIONS.width}
             height={CHARACTER_DIMENSIONS.height}
-            alt=""
             loading="lazy"
             decoding="async"
             data-descent-pose={key}
-            className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+            className="pointer-events-none absolute inset-0 h-full w-full object-contain drop-shadow-[0_18px_28px_rgba(11,18,32,0.34)]"
             style={{ opacity: 0 }}
           />
         ))}
       </div>
 
-      {/* Reduced-motion static landed pose anchored at launchpad (#contact / #footer) */}
+      {/* Reduced-motion fallback landing pose anchored near launchpad bottom */}
       <div
         ref={staticLandedRef}
         data-testid="descent-static-landed"
-        aria-hidden="true"
-        className="pointer-events-none absolute right-4 bottom-6 z-20 aspect-[3/4] w-28 sm:w-32 md:right-10 md:bottom-8 md:w-48"
+        className="pointer-events-none fixed bottom-4 right-4 sm:right-8 z-20 w-24 md:w-36 aspect-[3/4]"
         style={{ opacity: 0 }}
       >
         <img
-          src={CHARACTER_POSES.landed}
+          src={CHARACTER_POSES.idle}
+          alt=""
           width={CHARACTER_DIMENSIONS.width}
           height={CHARACTER_DIMENSIONS.height}
-          alt=""
           loading="lazy"
           decoding="async"
-          className="h-full w-full object-contain"
+          className="h-full w-full object-contain drop-shadow-[0_14px_24px_rgba(11,18,32,0.28)]"
         />
       </div>
     </div>
   );
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
-export { HeroCharacterSlot, getHeroSeatedVisibility, subscribeHeroSeatedVisibility };
 export default DescentStage;

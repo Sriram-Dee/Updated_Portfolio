@@ -12,4 +12,5 @@ export {
   CHARACTER_DIMENSIONS,
   CHARACTER_PHONE_ANCHOR,
   CHARACTER_POSES,
+  RUNNER_POSES,
 } from "./characterContract";

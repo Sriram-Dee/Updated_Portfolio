@@ -23,7 +23,7 @@ export function ParallaxRail({
   const [depthMeters, setDepthMeters] = useState(0);
   const [isDesktopXl, setIsDesktopXl] = useState(() =>
     typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? window.matchMedia("(min-width: 1280px)").matches
+      ? window.matchMedia("(min-width: 1536px)").matches
       : false
   );
 
@@ -31,7 +31,7 @@ export function ParallaxRail({
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
       return undefined;
     }
-    const mq = window.matchMedia("(min-width: 1280px)");
+    const mq = window.matchMedia("(min-width: 1536px)");
     const onChange = () => setIsDesktopXl(mq.matches);
     onChange();
     mq.addEventListener?.("change", onChange);
@@ -82,7 +82,7 @@ export function ParallaxRail({
   return (
     <aside
       aria-label="Stack depth telemetry navigation"
-      className="fixed top-1/2 left-2.5 z-30 hidden -translate-y-1/2 flex-col gap-3 xl:flex 2xl:left-4"
+      className="fixed top-1/2 left-3 z-30 hidden -translate-y-1/2 flex-col gap-3 2xl:flex"
     >
       <div
         className="rounded-2xl border px-2 py-2.5 shadow-sm 2xl:px-3 2xl:py-3"

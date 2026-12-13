@@ -6,9 +6,9 @@ import Honors from "../sections/Honors";
 import Contact from "../sections/Contact";
 import Footer from "../sections/Footer";
 
-vi.mock("@/interactions/FlappyRocket", () => ({
-  default: function MockFlappyRocket() {
-    return <div data-testid="flappy-rocket-slot">Flappy Rocket Game</div>;
+vi.mock("@/interactions/CharacterRunner", () => ({
+  default: function MockCharacterRunner() {
+    return <div data-testid="character-runner-slot">Sriram Runner Game</div>;
   },
 }));
 
@@ -410,7 +410,7 @@ describe("Footer section (SC-11)", () => {
     other_portfolio: "https://your-v1-portfolio.com",
   };
 
-  it("renders inner <div> when embedded, live sites without other_portfolio, copyright, theme toggle, and lazy FlappyRocket", async () => {
+  it("renders inner <div> when embedded, social links without other_portfolio, copyright, theme toggle, and lazy CharacterRunner", async () => {
     const { container } = render(
       <ThemeProvider initialMode="dark">
         <Footer profile={profile} links={links} embedded />
@@ -419,13 +419,15 @@ describe("Footer section (SC-11)", () => {
 
     expect(container.querySelector("footer")).toBeNull();
 
-    expect(screen.getByText(/live sites/i)).toBeInTheDocument();
-    const site1 = screen.getByRole("link", { name: /tms\.digifox\.studio/i });
-    const site2 = screen.getByRole("link", { name: /tunefor2\.com/i });
-    expect(site1).toHaveAttribute("href", "https://tms.digifox.studio/");
-    expect(site1).toHaveAttribute("rel", "noopener noreferrer");
-    expect(site2).toHaveAttribute("href", "https://tunefor2.com/");
-    expect(site2).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.queryByText(/live sites/i)).toBeNull();
+    expect(screen.getByRole("link", { name: /github/i })).toHaveAttribute(
+      "href",
+      "https://github.com/Sriram-Dee"
+    );
+    expect(screen.getByRole("link", { name: /linkedin/i })).toHaveAttribute(
+      "href",
+      "https://www.linkedin.com/in/sriram-r"
+    );
 
     expect(
       container.innerHTML.includes("your-v1-portfolio.com")
@@ -446,7 +448,7 @@ describe("Footer section (SC-11)", () => {
     expect(document.documentElement.dataset.theme).toBe("light");
 
     await waitFor(() => {
-      expect(screen.getByTestId("flappy-rocket-slot")).toBeInTheDocument();
+      expect(screen.getByTestId("character-runner-slot")).toBeInTheDocument();
     });
   });
 
@@ -459,7 +461,7 @@ describe("Footer section (SC-11)", () => {
 
     expect(container.querySelector("footer")).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getByTestId("flappy-rocket-slot")).toBeInTheDocument();
+      expect(screen.getByTestId("character-runner-slot")).toBeInTheDocument();
     });
   });
 });

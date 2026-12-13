@@ -10,6 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/archivo-black": "^5.3.1",
+    "@fontsource/instrument-sans": "^5.3.1",
     "axios": "^1.7.9",
     "clsx": "^2.1.1",
     "framer-motion": "^12.0.0",

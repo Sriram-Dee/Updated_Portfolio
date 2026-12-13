@@ -19,7 +19,8 @@
     "test:client": "cd client && npm test",
     "test:e2e": "playwright test --config=tests/e2e/playwright.config.js",
     "test": "npm run test:server && npm run test:client",
-    "migrate:v3": "node server/migrate-v3.js"
+    "migrate:v3": "node server/migrate-v3.js",
+    "check:bundle": "node scripts/check-bundle.mjs"
   },
   "dependencies": {
     "@octokit/rest": "^22.0.1",

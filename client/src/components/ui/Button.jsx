@@ -20,12 +20,12 @@ const Button = forwardRef(
 
     const variants = {
       primary:
-        "bg-gradient-to-r from-accent to-accent-secondary text-white hover:opacity-90 focus:ring-accent shadow-lg shadow-accent/25",
-      secondary: "glass glass-hover text-white hover:border-accent/50",
+        "bg-gradient-to-r from-accent to-accent-secondary text-on-accent hover:opacity-90 focus:ring-accent shadow-lg shadow-accent/25",
+      secondary: "glass glass-hover text-text-primary hover:border-accent/50",
       ghost:
-        "bg-transparent text-text-secondary hover:text-white hover:bg-white/5",
+        "bg-transparent text-text-secondary hover:text-text-primary hover:bg-white/5",
       outline:
-        "border border-border text-white hover:border-accent hover:bg-accent/10",
+        "border border-border text-text-primary hover:border-accent hover:bg-accent/10",
       danger: "bg-error/90 text-white hover:bg-error focus:ring-error",
       success: "bg-success/90 text-white hover:bg-success focus:ring-success",
     };
@@ -37,8 +37,7 @@ const Button = forwardRef(
       xl: "px-10 py-4 text-lg gap-3",
     };
 
-    const Component = props.as || "button";
-    const { as, ...rest } = props;
+    const { as: Component = "button", ...rest } = props;
 
     return (
       <Component

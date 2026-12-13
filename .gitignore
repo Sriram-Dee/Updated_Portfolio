@@ -33,3 +33,7 @@ server/data.json
 
 # Built client output
 frontend/
+
+# Playwright artifacts
+playwright-report/
+test-results/

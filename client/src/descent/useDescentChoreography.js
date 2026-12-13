@@ -1,6 +1,15 @@
 import { useEffect } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import {
+  getExternalHeroSlotRefs,
+  getHeroSeatedVisibility,
+  notifyHeroSeatedVisibility,
+  registerHeroCharacterSlot,
+  subscribeHeroSeatedVisibility,
+  subscribeHeroSlotPresence,
+} from "./descentRegistry";
+import { playChime } from "../interactions/soundEngine";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger);
@@ -14,86 +23,21 @@ const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 const POSE_KEYS = ["fall1", "fall2", "fall3", "fall4", "landed"];
 
-let heroSeatedState = { visible: true, opacity: 1 };
-let lastNotifiedOpacity = 1;
-let lastNotifiedVisible = true;
-const visibilityListeners = new Set();
-
-let externalHeroSlotRefs = null;
-const slotPresenceListeners = new Set();
+export {
+  subscribeHeroSeatedVisibility,
+  getHeroSeatedVisibility,
+  registerHeroCharacterSlot,
+  subscribeHeroSlotPresence,
+};
 
 function notifyVisibilityListeners(visible, opacity, force = false) {
-  const rounded = Math.round(opacity * 20) / 20;
-  if (
-    !force &&
-    visible === lastNotifiedVisible &&
-    Math.abs(rounded - lastNotifiedOpacity) < 0.05
-  ) {
-    return;
-  }
-  lastNotifiedVisible = visible;
-  lastNotifiedOpacity = rounded;
-  heroSeatedState = { visible, opacity: Number(opacity.toFixed(3)) };
-  visibilityListeners.forEach((listener) => {
-    try {
-      listener(heroSeatedState);
-    } catch {
-      // Ignore subscriber errors to keep scroll loop isolated
-    }
-  });
-}
-
-/**
- * Subscribe to hero seated character visibility and opacity changes as the
- * character leaves or returns to the desk.
- */
-export function subscribeHeroSeatedVisibility(callback) {
-  if (typeof callback !== "function") {
-    return () => {};
-  }
-  visibilityListeners.add(callback);
-  callback({ ...heroSeatedState });
-  return () => {
-    visibilityListeners.delete(callback);
-  };
-}
-
-/**
- * Returns the latest `{ visible, opacity }` snapshot of the hero seated pose.
- */
-export function getHeroSeatedVisibility() {
-  return { ...heroSeatedState };
-}
-
-/**
- * Registers DOM refs from an external `HeroCharacterSlot` mounted inside `Hero`
- * (`SC-02`) so `DescentStage` avoids rendering a duplicate slot.
- */
-export function registerHeroCharacterSlot(refs) {
-  externalHeroSlotRefs = refs;
-  slotPresenceListeners.forEach((listener) => listener(Boolean(refs)));
-  return () => {
-    if (externalHeroSlotRefs === refs) {
-      externalHeroSlotRefs = null;
-      slotPresenceListeners.forEach((listener) => listener(false));
-    }
-  };
-}
-
-export function subscribeHeroSlotPresence(callback) {
-  if (typeof callback !== "function") {
-    return () => {};
-  }
-  slotPresenceListeners.add(callback);
-  callback(Boolean(externalHeroSlotRefs));
-  return () => {
-    slotPresenceListeners.delete(callback);
-  };
+  notifyHeroSeatedVisibility(visible, opacity, force);
 }
 
 function getActiveHeroRefs(fallbackHeroRefs) {
-  if (externalHeroSlotRefs?.seatedRef?.current) {
-    return externalHeroSlotRefs;
+  const externalRefs = getExternalHeroSlotRefs();
+  if (externalRefs?.seatedRef?.current) {
+    return externalRefs;
   }
   return fallbackHeroRefs;
 }
@@ -203,10 +147,10 @@ export function useDescentChoreography({
       applyHeroDeskProgress(0, true);
       setActivePose("fall1");
 
-      const dockScale = isMobile ? 0.72 : 0.58;
-      const dockX = isMobile ? 0 : 16;
-      const dockY = isMobile ? 8 : 24;
-      const activeScale = isMobile ? 0.76 : 0.94;
+      const dockScale = isMobile ? 0.72 : 0.78;
+      const dockX = isMobile ? 0 : 8;
+      const dockY = isMobile ? 6 : -12;
+      const activeScale = isMobile ? 0.8 : 1.02;
 
       sectionList.forEach((sectionId) => {
         const sectionEl = document.getElementById(sectionId);
@@ -220,6 +164,7 @@ export function useDescentChoreography({
               end: isMobile ? "bottom top" : "+=45%",
               scrub: true,
               pin: !isMobile,
+              pinSpacing: false,
               onEnter: () => setWillChange(true),
               onEnterBack: () => setWillChange(true),
               onLeave: () => setWillChange(false),
@@ -236,10 +181,19 @@ export function useDescentChoreography({
           if (stageEl) {
             tl.fromTo(
               stageEl,
-              { opacity: 0, y: -24, scale: activeScale * 0.92 },
-              { opacity: 1, y: 0, scale: activeScale, ease: "none" },
+              { opacity: 0, y: -36, scale: activeScale * 0.9 },
+              {
+                opacity: 1,
+                y: isMobile ? 0 : -48,
+                scale: activeScale,
+                ease: "none",
+                immediateRender: false,
+              },
               0.25
             );
+            if (typeof window !== "undefined" && window.scrollY > 120) {
+              stageEl.style.opacity = "1";
+            }
           }
           return;
         }
@@ -255,10 +209,13 @@ export function useDescentChoreography({
               onEnter: () => {
                 setWillChange(true);
                 setActivePose("fall2");
+                if (stageEl) stageEl.style.opacity = "1";
+                playChime(0);
               },
               onEnterBack: () => {
                 setWillChange(true);
                 setActivePose("fall2");
+                if (stageEl) stageEl.style.opacity = "1";
               },
               onLeave: () => setWillChange(false),
               onLeaveBack: () => setWillChange(false),
@@ -266,9 +223,9 @@ export function useDescentChoreography({
           });
           if (stageEl) {
             tl.to(stageEl, {
-              x: isMobile ? 0 : -24,
-              y: 12,
-              rotation: isMobile ? -2 : -4,
+              x: isMobile ? 0 : -14,
+              y: isMobile ? 0 : -64,
+              rotation: isMobile ? -2 : -5,
               scale: activeScale,
               opacity: 1,
               ease: "none",
@@ -285,11 +242,18 @@ export function useDescentChoreography({
               end: "bottom 35%",
               scrub: true,
               pin: false,
-              onEnter: () => setWillChange(true),
-              onEnterBack: () => setWillChange(true),
+              onEnter: () => {
+                setWillChange(true);
+                if (stageEl) stageEl.style.opacity = "1";
+              },
+              onEnterBack: () => {
+                setWillChange(true);
+                if (stageEl) stageEl.style.opacity = "1";
+              },
               onLeave: () => setWillChange(false),
               onLeaveBack: () => setWillChange(false),
               onUpdate: (self) => {
+                if (stageEl) stageEl.style.opacity = "1";
                 const pose =
                   sectionId === "skills"
                     ? self.progress < 0.5
@@ -333,14 +297,17 @@ export function useDescentChoreography({
               onEnter: () => {
                 setWillChange(true);
                 setActivePose("fall3");
+                if (stageEl) stageEl.style.opacity = "1";
               },
               onEnterBack: () => {
                 setWillChange(true);
                 setActivePose("fall3");
+                if (stageEl) stageEl.style.opacity = "1";
               },
               onLeave: () => setWillChange(false),
               onLeaveBack: () => setWillChange(false),
               onUpdate: (self) => {
+                if (stageEl) stageEl.style.opacity = "1";
                 setActivePose(self.progress < 0.65 ? "fall3" : "fall4");
               },
             },
@@ -359,8 +326,8 @@ export function useDescentChoreography({
           if (stopEls.length > 0) {
             tl.fromTo(
               stopEls,
-              { opacity: 0, scale: 0.92 },
-              { opacity: 1, scale: 1, stagger: 0.15, ease: "none" },
+              { opacity: 0.92, y: 18, scale: 0.98 },
+              { opacity: 1, y: 0, scale: 1, stagger: 0.12, ease: "none" },
               0.08
             );
           }
@@ -393,10 +360,12 @@ export function useDescentChoreography({
               onEnter: () => {
                 setWillChange(true);
                 setActivePose("fall4");
+                if (stageEl) stageEl.style.opacity = "1";
               },
               onEnterBack: () => {
                 setWillChange(true);
                 setActivePose("fall4");
+                if (stageEl) stageEl.style.opacity = "1";
               },
               onLeave: () => setWillChange(false),
               onLeaveBack: () => setWillChange(false),
@@ -423,11 +392,18 @@ export function useDescentChoreography({
               end: "bottom 35%",
               scrub: true,
               pin: false,
-              onEnter: () => setWillChange(true),
-              onEnterBack: () => setWillChange(true),
+              onEnter: () => {
+                setWillChange(true);
+                if (stageEl) stageEl.style.opacity = "1";
+              },
+              onEnterBack: () => {
+                setWillChange(true);
+                if (stageEl) stageEl.style.opacity = "1";
+              },
               onLeave: () => setWillChange(false),
               onLeaveBack: () => setWillChange(false),
               onUpdate: (self) => {
+                if (stageEl) stageEl.style.opacity = "1";
                 setActivePose(self.progress < 0.6 ? "fall3" : "fall4");
               },
             },
@@ -456,14 +432,17 @@ export function useDescentChoreography({
               onEnter: () => {
                 setWillChange(true);
                 setActivePose("fall4");
+                if (stageEl) stageEl.style.opacity = "1";
               },
               onEnterBack: () => {
                 setWillChange(true);
                 setActivePose("landed");
+                if (stageEl) stageEl.style.opacity = "1";
               },
               onLeave: () => setWillChange(false),
               onLeaveBack: () => setWillChange(false),
               onUpdate: (self) => {
+                if (stageEl) stageEl.style.opacity = "1";
                 setActivePose(self.progress >= 0.45 ? "landed" : "fall4");
               },
             },

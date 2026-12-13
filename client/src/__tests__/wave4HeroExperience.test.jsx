@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import Hero from "@/sections/Hero";
 import Experience from "@/sections/Experience";
 import { PhoneOnCable } from "@/interactions/PhoneOnCable";
-import * as choreography from "@/descent/useDescentChoreography";
+import * as choreography from "@/descent/descentRegistry";
 
 describe("Wave 4: Hero (SC-02), Phone Hero Detach (IN-02) & Experience (SC-08)", () => {
   describe("SC-02: Hero section", () => {

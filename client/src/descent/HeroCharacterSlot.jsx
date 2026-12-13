@@ -4,7 +4,7 @@ import {
   CHARACTER_PHONE_ANCHOR,
   CHARACTER_POSES,
 } from "./characterContract";
-import { registerHeroCharacterSlot } from "./useDescentChoreography";
+import { registerHeroCharacterSlot } from "./descentRegistry";
 
 /**
  * Reusable `#hero` desk character frame (`aspect-[3/4]`) holding `chair-empty.webp`,
@@ -55,6 +55,7 @@ export function HeroCharacterSlot({
           width={CHARACTER_DIMENSIONS.width}
           height={CHARACTER_DIMENSIONS.height}
           alt=""
+          loading="lazy"
           decoding="async"
           className="h-full w-full object-contain"
         />
@@ -71,12 +72,14 @@ export function HeroCharacterSlot({
       >
         <img
           src={CHARACTER_POSES.seated}
+          srcSet="/images/character/seated-mobile.webp 450w, /images/character/seated.webp 1200w"
+          sizes="(max-width: 767px) 260px, 420px"
           width={CHARACTER_DIMENSIONS.width}
           height={CHARACTER_DIMENSIONS.height}
           alt=""
           loading="eager"
           fetchPriority="high"
-          decoding="async"
+          decoding="sync"
           className="h-full w-full object-contain"
         />
       </div>

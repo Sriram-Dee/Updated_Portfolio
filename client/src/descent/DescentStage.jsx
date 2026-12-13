@@ -79,9 +79,40 @@ export function DescentStage({ visibleSections = [], data = null }) {
         ref={characterStageRef}
         data-testid="descent-character-stage"
         aria-hidden="true"
-        className="pointer-events-none fixed right-3 bottom-6 z-30 aspect-[3/4] w-28 sm:w-32 md:right-10 md:bottom-10 md:w-48 lg:w-56"
+        className="pointer-events-none fixed right-3 bottom-6 z-30 aspect-[3/4] w-28 sm:w-32 md:right-8 md:bottom-8 md:w-56 lg:right-10 lg:w-64 xl:right-14 xl:w-72"
         style={{ opacity: 0, transform: "translate3d(0px, 0px, 0)" }}
       >
+        {/* Atmospheric orbital ring & slipstream aura behind falling character */}
+        <svg
+          viewBox="0 0 240 320"
+          aria-hidden="true"
+          className="descent-slipstream pointer-events-none absolute inset-0 h-full w-full opacity-55"
+        >
+          <circle
+            cx="120"
+            cy="155"
+            r="84"
+            fill="none"
+            stroke="var(--color-accent)"
+            strokeWidth="1"
+            strokeDasharray="6 8"
+            opacity="0.45"
+          />
+          <circle
+            cx="120"
+            cy="155"
+            r="104"
+            fill="none"
+            stroke="var(--color-border)"
+            strokeWidth="1"
+            strokeDasharray="2 10"
+            opacity="0.55"
+          />
+          <line x1="56" y1="24" x2="56" y2="86" stroke="var(--color-accent)" strokeWidth="1.2" opacity="0.35" strokeLinecap="round" />
+          <line x1="186" y1="36" x2="186" y2="104" stroke="var(--color-accent)" strokeWidth="1.2" opacity="0.35" strokeLinecap="round" />
+          <line x1="120" y1="8" x2="120" y2="52" stroke="var(--color-accent)" strokeWidth="1" opacity="0.25" strokeLinecap="round" />
+        </svg>
+
         {DESCENT_POSE_LIST.map(({ key, src }) => (
           <img
             key={key}

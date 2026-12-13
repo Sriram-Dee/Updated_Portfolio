@@ -35,7 +35,7 @@
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
     "multiparty": "^4.2.3",
-    "nodemailer": "^8.0.1",
+    "nodemailer": "^10.6.6",
     "zod": "^4.6.7"
   },
   "engines": {

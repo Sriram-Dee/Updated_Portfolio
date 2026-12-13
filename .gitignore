@@ -25,3 +25,11 @@ dist-ssr
 
 # Portfolio Data
 server/data.json
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Built client output
+frontend/

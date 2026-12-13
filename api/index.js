@@ -1,4 +1,6 @@
 import express from "express";
+import helmet from "helmet";
+import cors from "cors";
 import cookieParser from "cookie-parser";
 import { rateLimit } from "express-rate-limit";
 import jwt from "jsonwebtoken";
@@ -7,10 +9,16 @@ import nodemailer from "nodemailer";
 import { Octokit } from "@octokit/rest";
 import { v2 as cloudinary } from "cloudinary";
 import multiparty from "multiparty";
+import crypto from "node:crypto";
+import fsSync from "node:fs";
 import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
-import { loginPayloadSchema, portfolioSchema } from "./schema.js";
+import {
+  contactPayloadSchema,
+  loginPayloadSchema,
+  portfolioSchema,
+} from "./schema.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -19,6 +27,72 @@ export const ADMIN_COOKIE_NAME = "portfolio_admin_token";
 const JWT_EXPIRES_IN = "2h";
 const ADMIN_COOKIE_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 const LOCAL_DATA_PATH = path.join(__dirname, "..", "server", "data.json");
+const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024;
+
+const ALLOWED_UPLOAD_IMAGE_TYPES = new Map([
+  ["image/jpeg", new Set([".jpg", ".jpeg"])],
+  ["image/png", new Set([".png"])],
+  ["image/webp", new Set([".webp"])],
+  ["image/avif", new Set([".avif"])],
+]);
+
+const FALLBACK_PREPAINT_SCRIPT_HASHES = [
+  "'sha256-N2773wnzQzygm0HTX1l0LDmjBdHsNe0OJKY7bRVKwIQ='",
+  "'sha256-afcM5saHuQLy10ZdbzXC4fzpf4YJVJsB4/RTW5TxK8k='",
+];
+
+function getInlinePrepaintScriptHashes() {
+  const hashes = new Set(FALLBACK_PREPAINT_SCRIPT_HASHES);
+  try {
+    const htmlPath = path.join(__dirname, "..", "client", "index.html");
+    const html = fsSync.readFileSync(htmlPath, "utf-8");
+    const match = html.match(/<script>([\s\S]*?)<\/script>/);
+    if (match?.[1]) {
+      const rawHash = crypto
+        .createHash("sha256")
+        .update(match[1])
+        .digest("base64");
+      const lfHash = crypto
+        .createHash("sha256")
+        .update(match[1].replace(/\r\n/g, "\n"))
+        .digest("base64");
+      hashes.add(`'sha256-${rawHash}'`);
+      hashes.add(`'sha256-${lfHash}'`);
+    }
+  } catch {
+    // Fall back to known pre-paint script hashes in isolated serverless bundles
+  }
+  return Array.from(hashes);
+}
+
+const PREPAINT_SCRIPT_HASHES = getInlinePrepaintScriptHashes();
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function stripCrLf(value) {
+  return String(value ?? "")
+    .replace(/[\r\n]+/g, " ")
+    .trim();
+}
+
+function parseMultipartForm(req, formOptions) {
+  return new Promise((resolve, reject) => {
+    const form = new multiparty.Form(formOptions);
+    form.parse(req, (err, fields, files) => {
+      if (err) {
+        return reject(err);
+      }
+      return resolve({ fields: fields || {}, files: files || {} });
+    });
+  });
+}
 
 function getAllowedOrigins(env) {
   const raw = env.CORS_ALLOWED_ORIGINS || "";
@@ -43,6 +117,8 @@ function getAllowedOrigins(env) {
     return new Set([
       "http://localhost:5173",
       "http://127.0.0.1:5173",
+      "http://localhost:4173",
+      "http://127.0.0.1:4173",
       "http://localhost:3000",
       "http://localhost:3001",
     ]);
@@ -218,6 +294,49 @@ export function createApp(options = {}) {
 
   const app = express();
   app.set("trust proxy", 1);
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", ...PREPAINT_SCRIPT_HASHES],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", "data:", "blob:", "https://res.cloudinary.com"],
+          fontSrc: ["'self'"],
+          connectSrc: ["'self'"],
+          objectSrc: ["'none'"],
+          baseUri: ["'self'"],
+          formAction: ["'self'"],
+          frameAncestors: ["'none'"],
+        },
+      },
+      xFrameOptions: { action: "deny" },
+      referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+      xContentTypeOptions: true,
+    }),
+  );
+  app.use((req, res, next) => {
+    const env = getEnv();
+    if (env.PREVIEW_NOINDEX !== "false") {
+      res.set("X-Robots-Tag", "noindex, nofollow");
+    }
+    next();
+  });
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        if (!origin) {
+          return callback(null, true);
+        }
+        const allowedOrigins = getAllowedOrigins(getEnv());
+        if (allowedOrigins.has(origin)) {
+          return callback(null, true);
+        }
+        return callback(null, false);
+      },
+      credentials: true,
+    }),
+  );
   app.use(cookieParser());
   app.use("/api/login", express.json({ limit: "16kb" }));
   app.use("/api/contact", express.json({ limit: "16kb" }));
@@ -335,6 +454,24 @@ export function createApp(options = {}) {
       res.set("Retry-After", String(retrySeconds));
       return res.status(429).json({
         error: "Too many failed login attempts. Please try again later.",
+      });
+    },
+  });
+
+  // Per-IP contact form rate limiter
+  const contactLimiter = rateLimit({
+    windowMs: options.contactRateLimit?.windowMs ?? 15 * 60 * 1000,
+    limit: options.contactRateLimit?.max ?? 5,
+    standardHeaders: "draft-7",
+    legacyHeaders: true,
+    handler: (req, res, _next, rateLimitOptions) => {
+      const resetTime = req.rateLimit?.resetTime;
+      const retrySeconds = resetTime
+        ? Math.max(1, Math.ceil((resetTime.getTime() - Date.now()) / 1000))
+        : Math.ceil(rateLimitOptions.windowMs / 1000);
+      res.set("Retry-After", String(retrySeconds));
+      return res.status(429).json({
+        error: "Too many contact requests. Please try again later.",
       });
     },
   });
@@ -551,105 +688,158 @@ export function createApp(options = {}) {
     }
   });
 
-  // Upload image (protected)
+  // Upload image (protected, strict MIME/extension allowlist, 5 MB limit, temp file cleanup)
   app.post("/api/upload", authMiddleware, async (req, res, next) => {
+    let parsedFiles = {};
     try {
       const env = getEnv();
-      // Check if Cloudinary is configured
-      if (!env.CLOUDINARY_CLOUD_NAME) {
+      if (!env.CLOUDINARY_CLOUD_NAME && !options.cloudinaryUploader) {
         return res.status(400).json({
           error: "Image uploads require Cloudinary configuration",
         });
       }
 
-      const form = new multiparty.Form();
+      const formOptions = {
+        maxFilesSize: MAX_UPLOAD_SIZE_BYTES,
+      };
+      if (options.uploadTempDir) {
+        formOptions.uploadDir = options.uploadTempDir;
+      }
 
-      form.parse(req, async (err, fields, files) => {
-        if (err) {
-          return res.status(400).json({ error: "Failed to parse form data" });
+      try {
+        const parsed = await parseMultipartForm(req, formOptions);
+        parsedFiles = parsed.files;
+      } catch (parseError) {
+        if (
+          parseError?.status === 413 ||
+          parseError?.statusCode === 413 ||
+          parseError?.code === "ETOOBIG"
+        ) {
+          return res
+            .status(413)
+            .json({ error: "File exceeds 5 MB upload limit" });
         }
+        return res.status(400).json({ error: "Failed to parse form data" });
+      }
 
-        const file = files.file?.[0];
-        if (!file) {
-          return res.status(400).json({ error: "No file provided" });
-        }
+      const file = parsedFiles.file?.[0];
+      if (!file) {
+        return res.status(400).json({ error: "No file provided" });
+      }
 
-        // Upload to Cloudinary
-        const result = await cloudinary.uploader.upload(file.path, {
-          folder: "portfolio",
-          resource_type: "auto",
-          transformation: [{ quality: "auto:good" }, { fetch_format: "auto" }],
+      if (typeof file.size === "number" && file.size > MAX_UPLOAD_SIZE_BYTES) {
+        return res
+          .status(413)
+          .json({ error: "File exceeds 5 MB upload limit" });
+      }
+
+      const mimeType = String(file.headers?.["content-type"] || "")
+        .split(";")[0]
+        .trim()
+        .toLowerCase();
+      const ext = path.extname(file.originalFilename || "").toLowerCase();
+      const allowedExts = ALLOWED_UPLOAD_IMAGE_TYPES.get(mimeType);
+      if (!allowedExts || !allowedExts.has(ext)) {
+        return res.status(400).json({
+          error: "Only JPEG, PNG, WebP, and AVIF images are allowed",
         });
+      }
 
-        res.json({ url: result.secure_url });
-      });
+      const uploader =
+        options.cloudinaryUploader ||
+        ((filePath, uploadOptions) =>
+          cloudinary.uploader.upload(filePath, uploadOptions));
+
+      try {
+        const result = await uploader(file.path, {
+          folder: "portfolio",
+          resource_type: "image",
+          quality: "auto:good",
+          fetch_format: "auto",
+        });
+        return res.json({ url: result.secure_url });
+      } catch (uploadError) {
+        console.error("Upload error:", uploadError);
+        return res.status(502).json({ error: "Image upload failed" });
+      }
     } catch (error) {
       return next(error);
+    } finally {
+      const tempFiles = Object.values(parsedFiles || {})
+        .flat()
+        .filter((entry) => entry?.path);
+      if (tempFiles.length > 0) {
+        await Promise.allSettled(
+          tempFiles.map((entry) => fs.unlink(entry.path)),
+        );
+      }
     }
   });
 
-  // Contact form
-  app.post("/api/contact", async (req, res, next) => {
+  // Contact form (Zod-validated, rate-limited, honeypot-protected, HTML & header-safe)
+  app.post("/api/contact", contactLimiter, async (req, res, next) => {
     try {
       const env = getEnv();
-      const { name, email, message } = req.body;
-
-      // Validation
-      if (!name?.trim()) {
-        return res.status(400).json({ error: "Name is required" });
-      }
-      if (!email?.trim()) {
-        return res.status(400).json({ error: "Email is required" });
-      }
-      if (!message?.trim()) {
-        return res.status(400).json({ error: "Message is required" });
+      const parsed = contactPayloadSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: parsed.error.issues[0]?.message || "Validation failed",
+          details: parsed.error.issues.map((issue) => ({
+            path: issue.path.join("."),
+            message: issue.message,
+          })),
+        });
       }
 
-      // Email regex validation
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(email)) {
-        return res.status(400).json({ error: "Invalid email format" });
+      const { name, email, message, website } = parsed.data;
+
+      // Silent honeypot bypass for automated bots
+      if (website && website.length > 0) {
+        return res.status(200).json({ success: true });
       }
 
       const emailPass = env.EMAIL_APP_PASSWORD || env.EMAIL_PASS;
 
-      // Check if email is configured
       if (!env.EMAIL_USER || !emailPass) {
-        console.log("Contact form submission (email not configured):", {
-          name,
-          email,
-          message,
-        });
+        console.log("Contact form submission received (email not configured)");
         return res.json({
           success: true,
           message: "Message received (email not configured)",
         });
       }
 
-      // Create transporter
-      const transporter = nodemailer.createTransport({
+      const transportConfig = {
         service: "gmail",
         auth: {
           user: env.EMAIL_USER,
           pass: emailPass,
         },
-      });
+      };
+      const transporter =
+        options.mailTransport ||
+        (options.createMailTransport
+          ? options.createMailTransport(transportConfig)
+          : nodemailer.createTransport(transportConfig));
 
-      // Send email
+      const safeSubjectName = stripCrLf(name);
+      const escapedName = escapeHtml(name);
+      const escapedEmail = escapeHtml(email);
+      const escapedMessage = escapeHtml(message);
+
       await transporter.sendMail({
         from: env.EMAIL_USER,
         to: env.CONTACT_TO_EMAIL || env.EMAIL_USER,
-        subject: `Portfolio Contact: ${name}`,
+        subject: `Portfolio Contact: ${safeSubjectName}`,
         html: `
         <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
           <h2 style="color: #333; border-bottom: 2px solid #8B5CF6; padding-bottom: 10px;">
             New Contact Form Submission
           </h2>
           <div style="background: #f9f9f9; padding: 20px; border-radius: 8px; margin: 20px 0;">
-            <p><strong>Name:</strong> ${name}</p>
-            <p><strong>Email:</strong> <a href="mailto:${email}">${email}</a></p>
+            <p><strong>Name:</strong> ${escapedName}</p>
+            <p><strong>Email:</strong> <a href="mailto:${escapedEmail}">${escapedEmail}</a></p>
             <p><strong>Message:</strong></p>
-            <p style="background: white; padding: 15px; border-radius: 4px; white-space: pre-wrap;">${message}</p>
+            <p style="background: white; padding: 15px; border-radius: 4px; white-space: pre-wrap;">${escapedMessage}</p>
           </div>
           <p style="color: #666; font-size: 12px;">
             Sent from your portfolio contact form
@@ -658,7 +848,7 @@ export function createApp(options = {}) {
       `,
       });
 
-      res.json({ success: true, message: "Message sent successfully" });
+      return res.json({ success: true, message: "Message sent successfully" });
     } catch (error) {
       return next(error);
     }

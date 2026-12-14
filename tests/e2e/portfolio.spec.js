@@ -286,6 +286,7 @@ test.describe("Portfolio V3 E2E, Responsive & Accessibility", () => {
       page.getByRole("heading", { level: 1, name: "Sriram R" }),
     ).toBeVisible();
     await expect(page.getByTestId("gsap-intro-curtain")).toBeHidden({ timeout: 6000 });
+    await page.evaluate(() => document.fonts?.ready);
 
     const cardBtn = page.getByRole("button", { name: /draco fitness/i }).first();
     await cardBtn.scrollIntoViewIfNeeded();

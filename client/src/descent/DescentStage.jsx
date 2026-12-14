@@ -22,7 +22,6 @@ const DESCENT_POSE_KEYS = [
   "fall5",
   "fall6",
   "fall7",
-  "fall8",
   "fall9",
   "fall10",
   "landed",
@@ -31,7 +30,7 @@ const DESCENT_POSE_KEYS = [
 
 /**
  * Full-page fixed character descent overlay + reduced-motion static landing badge.
- * Cross-fades `fall-1..10` across parabolic section ledges, slams down with a
+ * Cross-fades descent pose sprites across parabolic section ledges, slams down with a
  * 3-point Superhero Landing (`landed.webp` + shockwave ring), and transforms cleanly
  * into Sriram's calm standing `idle.webp` pose at the footer launchpad.
  */
@@ -52,7 +51,6 @@ export function DescentStage({
     fall5: null,
     fall6: null,
     fall7: null,
-    fall8: null,
     fall9: null,
     fall10: null,
     landed: null,

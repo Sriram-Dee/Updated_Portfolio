@@ -8,7 +8,7 @@
 
 ## 1. Automated Verification Results
 
-All checks below ran after the final application code edit (`Hero`, `Contact`, `Footer`, `Admin`, `PortfolioShell` GSAP `ScrollSmoother`, `DescentStage`, `characterContract` `fall-1..10`, and `useDescentChoreography`).
+All checks below ran after the final application code edit (`Projects.jsx`, `useDescentChoreography.js`, `DescentStage.jsx`, `characterContract.js`, `portfolio.spec.js`, and unused `fall-8.webp` removal).
 
 | Check | Command | Outcome | Observed Result |
 | --- | --- | --- | --- |
@@ -16,7 +16,7 @@ All checks below ran after the final application code edit (`Hero`, `Contact`, `
 | **Server Unit & Security Tests** | `npm run test:server` | PASS | **6/6 suites, 53/53 tests passed** (`schema`, `migration`, `auth`, `portfolioApi`, `contactUploadSecurity`, `smoke`) |
 | **Client Unit & Component Tests** | `npm run test:client` | PASS | **13/13 files, 183/183 tests passed** (`theme`, `themeProvider`, `sectionHelpers`, `interactions`, `portfolioContext`, `portfolioShell`, `appRouter`, `descent`, `sectionsBatchA`, `sectionsBatchB`, `adminPanel`, `wave4HeroExperience`, `smoke`) |
 | **Production Build** | `npm run build` | PASS | Built `../frontend` cleanly (`vite build`) |
-| **Bundle Budget** | `npm run check:bundle` | PASS | Initial `/` JS: `400.44 KB` raw / **`128.25 KB` gzip** (`< 200.00 KB` budget; `DrawSVGPlugin` `2.02 KB` gzip and `ScrollSmoother` `5.37 KB` gzip lazy-loaded) |
+| **Bundle Budget** | `npm run check:bundle` | PASS | Initial `/` JS: `400.40 KB` raw / **`128.24 KB` gzip** (`< 200.00 KB` budget; `DrawSVGPlugin` `2.02 KB` gzip and `ScrollSmoother` `5.37 KB` gzip lazy-loaded) |
 | **E2E, Responsive & Axe-Core** | `npm run test:e2e` | PASS | **8/8 Playwright tests passed** across `360px`, `390px`, `768px`, `1024px`, `1440px` (`0` overflow, `0` console errors, `>= 44x44px` touch targets, `/projects/:id` Escape scroll/focus restore, `/projects` tag filtering, theme persistence, and **0 critical `axe-core` violations** across `/`, `/projects`, `/projects/:id` in light & dark modes) |
 | **Mobile Lighthouse (`/`)** | `node scratch/run-lighthouse.mjs` (gzip local host + local `server/data.json`) | NOTE | **Accessibility: `96`**, **Best Practices: `100`**, **`CLS`: `0.0109`**, **`FCP`: `841ms`**, **`LCP`: `2791ms`**, **`TBT`: `976ms`**, **Performance: `74`** (post-E2E throttled run; `89` on standalone pre-streak run with `TBT: 349ms`; `SEO: 58` expected while `noindex, nofollow` preview guard is active) |
 | **Dependency Audit** | `npm audit --audit-level=high` | PASS | Root: `0` high/critical (`18` moderate dev-only `jest`/`glob` chain); `client/`: `0` vulnerabilities; `server/`: `0` vulnerabilities |
@@ -36,7 +36,7 @@ All checks below ran after the final application code edit (`Hero`, `Contact`, `
 
 ## 3. Known Limitations & Flagged Production Data Items
 
-1. **Custom Likeness & Game Character Art:** The likeness descent poses (`seated.webp`, `chair-empty.webp`, `fall-1..4.webp`, `landed.webp`, `idle.webp` at `1200x1600`, plus `450x600` `seated-mobile.webp`) and `CharacterRunner` sprites (`runner-run-1.webp`, `runner-run-2.webp`, `runner-jump.webp`, `runner-duck.webp`) are stored in `client/public/images/character/`.
+1. **Custom Likeness & Game Character Art:** The likeness descent poses (`seated.webp`, `chair-empty.webp`, `fall-1..7.webp`, `fall-9..10.webp`, `landed.webp`, `idle.webp` at `1200x1600`, plus `450x600` `seated-mobile.webp`) and `CharacterRunner` sprites (`runner-run-1.webp`, `runner-run-2.webp`, `runner-jump.webp`, `runner-duck.webp`) are stored in `client/public/images/character/`.
 2. **Serverless Rate-Limit State:** `express-rate-limit` stores counters in-memory inside serverless invocations (cold starts reset counters; suitable for abuse throttling, not distributed billing quotas).
 3. **Simulated CPU Contention Notice:** Running Lighthouse sequentially right after Playwright on a throttled laptop measured `Performance: 74` (`tbtMs: 976`, `lcpMs: 2791`); a prior pre-wind-streak standalone run measured `Performance: 89` (`tbtMs: 349`, `lcpMs: 2541`). Notice `.env` is intentionally unset in source control (`server/index.js` reads local `server/data.json`, and `/api/login` fails closed with `503` until `JWT_SECRET` and `ADMIN_PASSWORD_HASH` are configured in `.env`).
 4. **3 Pre-Existing Data Warnings Flagged by `npm run migrate:v3 -- --dry-run` (Admin cleanup recommended):**

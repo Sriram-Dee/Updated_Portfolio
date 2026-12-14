@@ -69,7 +69,10 @@ export default function Projects({
     playWhoosh("open");
     navigate(`/projects/${projectId}`, {
       state: {
-        scrollY: typeof window !== "undefined" ? window.scrollY : 0,
+        scrollY:
+          typeof window !== "undefined"
+            ? window.scrollY + (document.getElementById("smooth-wrapper")?.scrollTop || 0)
+            : 0,
         from: location.pathname || "/",
         triggerProjectId: projectId,
       },

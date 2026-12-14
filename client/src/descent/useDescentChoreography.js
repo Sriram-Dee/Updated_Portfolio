@@ -506,6 +506,8 @@ export function useDescentChoreography({
 
       // Hero exits at the right edge (`+safeEdgeX`), so the first body glide moves left (`-1`)
       let travelDir = -1;
+      let lastScrollDir = 1;
+      let hasHorizontalDelta = false;
       const sectionIndexMap = new Map(bodySections.map((item, i) => [item.id, i]));
       const revealDirectionalPose = (
         progress,
@@ -544,10 +546,14 @@ export function useDescentChoreography({
             onLeave: () => setWillChange(stageEl, false),
             onLeaveBack: () => setWillChange(stageEl, false),
             onUpdate: (self) => {
+              if (self.direction === 1 || self.direction === -1) {
+                lastScrollDir = self.direction;
+              }
               const curX = Number(gsap.getProperty(stageEl, "x")) || 0;
               const dx = curX - lastX;
               lastX = curX;
               if (Math.abs(dx) > 0.25) {
+                hasHorizontalDelta = true;
                 travelDir = dx > 0 ? 1 : -1;
                 const targetAngle = Math.max(-10, Math.min(10, dx * 0.85));
                 if (smoothRotateTo) {
@@ -556,10 +562,18 @@ export function useDescentChoreography({
                   gsap.set(stageEl, { rotation: dx > 0 ? 5 : -5 });
                 }
               } else {
-                // Fallback analytic direction from cosine wave when jumps or refresh happen cleanly
-                const slopeX = -Math.sin(self.progress * totalBodyStops * Math.PI);
-                if (Math.abs(slopeX) > 0.15) {
-                  travelDir = slopeX > 0 ? 1 : -1;
+                // Keep facing the direction of travel when decelerating to a pause;
+                // only use analytic slope (signed by lastScrollDir) before first movement.
+                if (!hasHorizontalDelta) {
+                  const slopeX =
+                    -Math.sin(self.progress * totalBodyStops * Math.PI) *
+                    lastScrollDir;
+                  if (Math.abs(slopeX) > 0.15) {
+                    travelDir = slopeX > 0 ? 1 : -1;
+                  }
+                }
+                if (smoothRotateTo) {
+                  smoothRotateTo(0);
                 }
               }
             },
@@ -586,68 +600,32 @@ export function useDescentChoreography({
         );
       }
 
-      if (activeIds.includes("about")) {
-        const aboutEl = document.getElementById("about");
-        if (aboutEl && stageEl) {
-          ScrollTrigger.create({
-            trigger: aboutEl,
-            start: "top 65%",
-            end: "bottom 50%",
-            onEnter: () => {
-              setWillChange(stageEl, true);
-              playChime(1);
-            },
-            onEnterBack: () => setWillChange(stageEl, true),
-            onLeave: () => setWillChange(stageEl, false),
-            onLeaveBack: () => setWillChange(stageEl, false),
-            onUpdate: (self) => {
-              revealDirectionalPose(self.progress, { sectionId: "about" });
-            },
-          });
-        }
-      }
+      const registerSectionTrigger = ({ id, start, chime = null }) => {
+        if (!activeIds.includes(id)) return;
+        const sectionEl = document.getElementById(id);
+        if (!sectionEl || !stageEl) return;
+        ScrollTrigger.create({
+          trigger: sectionEl,
+          start,
+          end: "bottom 50%",
+          onEnter: () => {
+            setWillChange(stageEl, true);
+            if (chime !== null) playChime(chime);
+          },
+          onEnterBack: () => setWillChange(stageEl, true),
+          onLeave: () => setWillChange(stageEl, false),
+          onLeaveBack: () => setWillChange(stageEl, false),
+          onUpdate: (self) => {
+            revealDirectionalPose(self.progress, { sectionId: id });
+          },
+        });
+      };
 
-      if (activeIds.includes("skills")) {
-        const skillsEl = document.getElementById("skills");
-        if (skillsEl && stageEl) {
-          ScrollTrigger.create({
-            trigger: skillsEl,
-            start: "top 50%",
-            end: "bottom 50%",
-            onEnter: () => {
-              setWillChange(stageEl, true);
-              playChime(2);
-            },
-            onEnterBack: () => setWillChange(stageEl, true),
-            onLeave: () => setWillChange(stageEl, false),
-            onLeaveBack: () => setWillChange(stageEl, false),
-            onUpdate: (self) => {
-              revealDirectionalPose(self.progress, { sectionId: "skills" });
-            },
-          });
-        }
-      }
-
-      if (activeIds.includes("work")) {
-        const workEl = document.getElementById("work");
-        if (workEl && stageEl) {
-          ScrollTrigger.create({
-            trigger: workEl,
-            start: "top 50%",
-            end: "bottom 50%",
-            onEnter: () => {
-              setWillChange(stageEl, true);
-              playChime(3);
-            },
-            onEnterBack: () => setWillChange(stageEl, true),
-            onLeave: () => setWillChange(stageEl, false),
-            onLeaveBack: () => setWillChange(stageEl, false),
-            onUpdate: (self) => {
-              revealDirectionalPose(self.progress, { sectionId: "work" });
-            },
-          });
-        }
-      }
+      [
+        { id: "about", start: "top 65%", chime: 1 },
+        { id: "skills", start: "top 50%", chime: 2 },
+        { id: "work", start: "top 50%", chime: 3 },
+      ].forEach(registerSectionTrigger);
 
       if (activeIds.includes("experience")) {
         const expEl = document.getElementById("experience");
@@ -687,41 +665,10 @@ export function useDescentChoreography({
         }
       }
 
-      if (activeIds.includes("education")) {
-        const eduEl = document.getElementById("education");
-        if (eduEl && stageEl) {
-          ScrollTrigger.create({
-            trigger: eduEl,
-            start: "top 50%",
-            end: "bottom 50%",
-            onEnter: () => setWillChange(stageEl, true),
-            onEnterBack: () => setWillChange(stageEl, true),
-            onLeave: () => setWillChange(stageEl, false),
-            onLeaveBack: () => setWillChange(stageEl, false),
-            onUpdate: (self) => {
-              revealDirectionalPose(self.progress, { sectionId: "education" });
-            },
-          });
-        }
-      }
-
-      if (activeIds.includes("honors")) {
-        const honorsEl = document.getElementById("honors");
-        if (honorsEl && stageEl) {
-          ScrollTrigger.create({
-            trigger: honorsEl,
-            start: "top 65%",
-            end: "bottom 50%",
-            onEnter: () => setWillChange(stageEl, true),
-            onEnterBack: () => setWillChange(stageEl, true),
-            onLeave: () => setWillChange(stageEl, false),
-            onLeaveBack: () => setWillChange(stageEl, false),
-            onUpdate: (self) => {
-              revealDirectionalPose(self.progress, { sectionId: "honors" });
-            },
-          });
-        }
-      }
+      [
+        { id: "education", start: "top 50%" },
+        { id: "honors", start: "top 65%" },
+      ].forEach(registerSectionTrigger);
 
       if (activeIds.includes("contact")) {
         const contactEl = document.getElementById("contact");

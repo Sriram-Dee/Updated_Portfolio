@@ -71,6 +71,7 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
 
     let cancelled = false;
     let ctx = null;
+    let io = null;
     let triggerReveal = null;
 
     const handleIntroDone = () => {
@@ -118,26 +119,66 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
             0
           );
 
+          let ribbonLoop = null;
+          let ribbonPulse = null;
+          let isInView = true;
+
           if (ribbonPaths.length) {
             tl.to(
               ribbonPaths,
               {
                 drawSVG: "100%",
-                duration: 1.05,
+                duration: 1.0,
                 stagger: 0.1,
                 ease: "power3.inOut",
               },
               0.08
-            ).to(
-              ribbonPaths,
-              {
-                drawSVG: "18% 92%",
-                opacity: 0.42,
-                duration: 0.85,
-                ease: "power2.out",
+            ).add(() => {
+              if (cancelled) return;
+              ribbonLoop = gsap.fromTo(
+                ribbonPaths,
+                { drawSVG: "6% 68%" },
+                {
+                  drawSVG: "32% 96%",
+                  duration: 3.4,
+                  stagger: 0.35,
+                  repeat: -1,
+                  yoyo: true,
+                  ease: "sine.inOut",
+                  paused: !isInView,
+                }
+              );
+              ribbonPulse = gsap.fromTo(
+                ribbonPaths,
+                { opacity: 0.24 },
+                {
+                  opacity: 0.92,
+                  duration: 2.3,
+                  stagger: 0.3,
+                  repeat: -1,
+                  yoyo: true,
+                  ease: "sine.inOut",
+                  paused: !isInView,
+                }
+              );
+            }, 1.08);
+          }
+
+          if (typeof IntersectionObserver !== "undefined" && headingRef.current) {
+            io = new IntersectionObserver(
+              (entries) => {
+                isInView = Boolean(entries[0]?.isIntersecting);
+                if (isInView) {
+                  ribbonLoop?.resume();
+                  ribbonPulse?.resume();
+                } else {
+                  ribbonLoop?.pause();
+                  ribbonPulse?.pause();
+                }
               },
-              1.1
+              { threshold: 0.05 }
             );
+            io.observe(headingRef.current);
           }
 
           triggerReveal = () => {
@@ -152,6 +193,7 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
 
     return () => {
       cancelled = true;
+      io?.disconnect();
       window.removeEventListener("portfolio:intro-done", handleIntroDone);
       ctx?.revert?.();
     };
@@ -264,26 +306,26 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
                 aria-hidden="true"
                 viewBox="0 0 1200 220"
                 preserveAspectRatio="xMidYMid meet"
-                className="pointer-events-none absolute inset-x-0 top-1/2 h-auto w-[96vw] max-w-[1160px] -translate-y-1/2 overflow-visible"
+                className="pointer-events-none absolute inset-x-0 top-1/2 h-auto w-[96vw] max-w-[1320px] -translate-y-1/2 overflow-visible"
               >
                 <defs>
                   <linearGradient id="hero-ribbon-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.1" />
-                    <stop offset="50%" stopColor="var(--color-accent-secondary, var(--color-accent))" stopOpacity="0.8" />
-                    <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0.15" />
+                    <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.18" />
+                    <stop offset="50%" stopColor="var(--color-accent-secondary, var(--color-accent))" stopOpacity="0.95" />
+                    <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0.22" />
                   </linearGradient>
                 </defs>
                 <g fill="none" stroke="url(#hero-ribbon-grad)" strokeLinecap="round">
                   <path
                     data-hero-ribbon="true"
-                    d="M 40 165 C 260 65, 480 205, 710 115 C 910 35, 1050 135, 1165 95"
-                    strokeWidth="2.5"
+                    d="M 20 165 C 240 55, 480 210, 720 112 C 920 30, 1060 135, 1185 90"
+                    strokeWidth="3"
                     style={{ opacity: 0 }}
                   />
                   <path
                     data-hero-ribbon="true"
-                    d="M 90 190 Q 600 138 1110 185"
-                    strokeWidth="1.6"
+                    d="M 70 192 Q 600 132 1130 188"
+                    strokeWidth="2"
                     style={{ opacity: 0 }}
                   />
                 </g>
@@ -293,9 +335,9 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
                 ref={headingRef}
                 id={headingId}
                 aria-label={name}
-                className="font-display relative z-10 text-center uppercase whitespace-nowrap leading-[0.8] tracking-[-0.058em]"
+                className="font-display relative z-10 text-center uppercase whitespace-nowrap leading-[0.8] tracking-[-0.036em]"
                 style={{
-                  fontSize: "clamp(4.8rem, min(22.5vw, 29vh), 18.5rem)",
+                  fontSize: "clamp(5.4rem, min(23.2vw, 37vh), 21.5rem)",
                   color: isLight ? "#0F172A" : "var(--color-text-primary)",
                   textShadow: isLight
                     ? "0 20px 60px rgba(15, 23, 42, 0.1)"
@@ -378,12 +420,12 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
             <CodeXml size={13} aria-hidden="true" />
             <span>{title}</span>
           </div>
-          <p
+          <div
             className="mt-1 text-sm sm:text-base leading-snug line-clamp-1"
             style={{ color: "var(--color-text-secondary)" }}
           >
             {renderSafeLines(tagline)}
-          </p>
+          </div>
           <div className="mt-3 flex flex-wrap items-center gap-2.5">
             <a
               href="#work"

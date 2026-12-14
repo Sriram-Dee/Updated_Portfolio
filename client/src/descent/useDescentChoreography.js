@@ -32,14 +32,91 @@ const DEFAULT_FALLBACK_ORDER = [
   "contact",
 ];
 
-function showOnlyPose(poseRefs, activeKey, blend = 1) {
+const HERO_LAUNCH_STEPS = ["fall5", "fall6", "fall1", "fall9"];
+const FIRST_LEFT_STEPS = ["fall9", "fall3", "fall2", "fall7"];
+const GLIDE_LEFT_STEPS = ["fall3", "fall2", "fall7", "fall3"];
+const GLIDE_RIGHT_STEPS = ["fall5", "fall6", "fall1", "fall9", "fall3"];
+const CONTACT_LEFT_STEPS = ["fall3", "fall2", "fall7", "fall4"];
+const CONTACT_RIGHT_STEPS = ["fall5", "fall6", "fall9", "fall4"];
+
+function pickSequencePose(sequence, progress) {
+  if (!Array.isArray(sequence) || sequence.length === 0) return "fall1";
+  const clamped = Math.max(0, Math.min(0.999, progress));
+  const idx = Math.floor(clamped * sequence.length);
+  return sequence[Math.min(sequence.length - 1, Math.max(0, idx))];
+}
+
+function showOnlyPoseImmediate(poseRefs, activeKey) {
   const map = poseRefs.current;
   if (!map) return;
   Object.keys(map).forEach((key) => {
     const el = map[key];
     if (!el) return;
-    el.style.opacity = key === activeKey ? String(blend) : "0";
+    gsap.killTweensOf(el);
+    el.style.opacity = key === activeKey ? "1" : "0";
   });
+}
+
+/**
+ * Time-based overlapping sprite crossfade driven by GSAP (independent of scroll pause):
+ * When the target sprite changes, the previous sprite immediately begins fading out
+ * while the next sprite fades in after a brief 50ms overlap delay, finishing cleanly
+ * even if the user stops scrolling mid-transition.
+ */
+function createPoseTransitionController(poseRefs) {
+  let activeKey = null;
+
+  const setTarget = (nextKey, { immediate = false } = {}) => {
+    if (!nextKey || nextKey === activeKey) return;
+    const prevKey = activeKey;
+    activeKey = nextKey;
+
+    if (immediate) {
+      showOnlyPoseImmediate(poseRefs, nextKey);
+      return;
+    }
+
+    const map = poseRefs.current;
+    if (!map) return;
+
+    Object.keys(map).forEach((key) => {
+      const el = map[key];
+      if (!el) return;
+
+      if (key === nextKey) {
+        gsap.killTweensOf(el);
+        gsap.to(el, {
+          opacity: 1,
+          duration: 0.62,
+          delay: prevKey ? 0.08 : 0,
+          ease: "power2.out",
+          overwrite: "auto",
+        });
+      } else if (key === prevKey) {
+        gsap.killTweensOf(el);
+        gsap.to(el, {
+          opacity: 0,
+          duration: 0.58,
+          ease: "power2.inOut",
+          overwrite: "auto",
+        });
+      } else if (Number.parseFloat(el.style.opacity || "0") > 0.01) {
+        gsap.killTweensOf(el);
+        gsap.to(el, {
+          opacity: 0,
+          duration: 0.36,
+          ease: "power2.out",
+          overwrite: "auto",
+        });
+      }
+    });
+  };
+
+  const reset = () => {
+    activeKey = null;
+  };
+
+  return { setTarget, reset };
 }
 
 function resolveHeroRefs(rootEl) {
@@ -115,15 +192,15 @@ function setupSectionStaggersAndParallax(isDesktop) {
       items,
       {
         opacity: 0,
-        y: isDesktop ? 84 : 40,
-        scale: isDesktop ? 0.9 : 0.95,
+        y: isDesktop ? 64 : 16,
+        scale: isDesktop ? 0.92 : 0.98,
       },
       {
         opacity: 1,
         y: 0,
         scale: 1,
-        duration: isDesktop ? 0.85 : 0.56,
-        stagger: isDesktop ? 0.2 : 0.11,
+        duration: isDesktop ? 0.72 : 0.36,
+        stagger: isDesktop ? 0.16 : 0.07,
         ease: "power3.out",
       }
     );
@@ -191,6 +268,7 @@ export function useDescentChoreography({
         : DEFAULT_FALLBACK_ORDER;
 
     let heroDepartureSoundPlayed = false;
+    const poseCtrl = createPoseTransitionController(poseRefs);
 
     const mm = gsap.matchMedia();
 
@@ -251,17 +329,10 @@ export function useDescentChoreography({
 
       if (stageEl) {
         stageEl.style.opacity = stageOpacity.toFixed(3);
-        if (p < 0.22) {
-          showOnlyPose(poseRefs, "fall3");
-        } else if (p < 0.38) {
-          const blend = (p - 0.22) / 0.16;
-          if (poseRefs.current?.fall3)
-            poseRefs.current.fall3.style.opacity = (1 - blend).toFixed(3);
-          if (poseRefs.current?.fall1)
-            poseRefs.current.fall1.style.opacity = blend.toFixed(3);
-        } else {
-          showOnlyPose(poseRefs, "fall1");
-        }
+        const launchT = p <= 0.08 ? 0 : Math.min(1, (p - 0.08) / 0.92);
+        poseCtrl.setTarget(pickSequencePose(HERO_LAUNCH_STEPS, launchT), {
+          immediate: p <= 0.08,
+        });
         setShockwaveActive(shockwaveRef.current, false);
       }
     };
@@ -423,14 +494,35 @@ export function useDescentChoreography({
       window.addEventListener("portfolio:footer-hide-stage", onFooterLock);
       window.addEventListener("portfolio:footer-air", onFooterUnlock);
 
-      const revealStagePose = (poseKey) => {
+      const revealStagePoseSequence = (sequence, progress) => {
         if (footerLocked || isFooterPadReached()) {
           if (stageEl) stageEl.style.opacity = "0";
           return;
         }
         if (stageEl) stageEl.style.opacity = "1";
         setShockwaveActive(shockEl, false);
-        showOnlyPose(poseRefs, poseKey);
+        poseCtrl.setTarget(pickSequencePose(sequence, progress));
+      };
+
+      // Hero exits at the right edge (`+safeEdgeX`), so the first body glide moves left (`-1`)
+      let travelDir = -1;
+      const sectionIndexMap = new Map(bodySections.map((item, i) => [item.id, i]));
+      const revealDirectionalPose = (
+        progress,
+        { sectionId = "", isFinalSection = false } = {}
+      ) => {
+        const legIdx = sectionIndexMap.get(sectionId) ?? 0;
+        if (isFinalSection) {
+          const seq = travelDir > 0 ? CONTACT_RIGHT_STEPS : CONTACT_LEFT_STEPS;
+          revealStagePoseSequence(seq, progress);
+          return;
+        }
+        if (travelDir > 0) {
+          revealStagePoseSequence(GLIDE_RIGHT_STEPS, progress);
+          return;
+        }
+        const leftSeq = legIdx === 0 ? FIRST_LEFT_STEPS : GLIDE_LEFT_STEPS;
+        revealStagePoseSequence(leftSeq, progress);
       };
 
       if (stageEl && bodySections.length > 0 && bodyWaypoints.length >= 2) {
@@ -451,16 +543,23 @@ export function useDescentChoreography({
             onEnterBack: () => setWillChange(stageEl, true),
             onLeave: () => setWillChange(stageEl, false),
             onLeaveBack: () => setWillChange(stageEl, false),
-            onUpdate: () => {
+            onUpdate: (self) => {
               const curX = Number(gsap.getProperty(stageEl, "x")) || 0;
               const dx = curX - lastX;
               lastX = curX;
-              if (Math.abs(dx) > 0.15) {
+              if (Math.abs(dx) > 0.25) {
+                travelDir = dx > 0 ? 1 : -1;
                 const targetAngle = Math.max(-10, Math.min(10, dx * 0.85));
                 if (smoothRotateTo) {
                   smoothRotateTo(targetAngle);
                 } else {
                   gsap.set(stageEl, { rotation: dx > 0 ? 5 : -5 });
+                }
+              } else {
+                // Fallback analytic direction from cosine wave when jumps or refresh happen cleanly
+                const slopeX = -Math.sin(self.progress * totalBodyStops * Math.PI);
+                if (Math.abs(slopeX) > 0.15) {
+                  travelDir = slopeX > 0 ? 1 : -1;
                 }
               }
             },
@@ -502,13 +601,7 @@ export function useDescentChoreography({
             onLeave: () => setWillChange(stageEl, false),
             onLeaveBack: () => setWillChange(stageEl, false),
             onUpdate: (self) => {
-              revealStagePose(
-                self.progress > 0.35 && self.progress < 0.72
-                  ? "fall3"
-                  : self.progress >= 0.72
-                    ? "fall2"
-                    : "fall1"
-              );
+              revealDirectionalPose(self.progress, { sectionId: "about" });
             },
           });
         }
@@ -529,13 +622,7 @@ export function useDescentChoreography({
             onLeave: () => setWillChange(stageEl, false),
             onLeaveBack: () => setWillChange(stageEl, false),
             onUpdate: (self) => {
-              revealStagePose(
-                self.progress < 0.35
-                  ? "fall2"
-                  : self.progress < 0.72
-                    ? "fall3"
-                    : "fall1"
-              );
+              revealDirectionalPose(self.progress, { sectionId: "skills" });
             },
           });
         }
@@ -556,13 +643,7 @@ export function useDescentChoreography({
             onLeave: () => setWillChange(stageEl, false),
             onLeaveBack: () => setWillChange(stageEl, false),
             onUpdate: (self) => {
-              revealStagePose(
-                self.progress < 0.35
-                  ? "fall1"
-                  : self.progress < 0.72
-                    ? "fall3"
-                    : "fall2"
-              );
+              revealDirectionalPose(self.progress, { sectionId: "work" });
             },
           });
         }
@@ -590,7 +671,7 @@ export function useDescentChoreography({
             onLeave: () => setWillChange(stageEl, false),
             onLeaveBack: () => setWillChange(stageEl, false),
             onUpdate: (self) => {
-              revealStagePose(self.progress > 0.55 ? "fall3" : "fall2");
+              revealDirectionalPose(self.progress, { sectionId: "experience" });
               if (pathInfo) {
                 const drawLen = pathInfo.length * (1 - self.progress);
                 pathInfo.pathEl.style.strokeDashoffset = String(Math.max(0, drawLen));
@@ -617,8 +698,8 @@ export function useDescentChoreography({
             onEnterBack: () => setWillChange(stageEl, true),
             onLeave: () => setWillChange(stageEl, false),
             onLeaveBack: () => setWillChange(stageEl, false),
-            onUpdate: () => {
-              revealStagePose("fall3");
+            onUpdate: (self) => {
+              revealDirectionalPose(self.progress, { sectionId: "education" });
             },
           });
         }
@@ -636,13 +717,7 @@ export function useDescentChoreography({
             onLeave: () => setWillChange(stageEl, false),
             onLeaveBack: () => setWillChange(stageEl, false),
             onUpdate: (self) => {
-              const pose =
-                self.progress < 0.35
-                  ? "fall2"
-                  : self.progress < 0.72
-                    ? "fall3"
-                    : "fall4";
-              revealStagePose(pose);
+              revealDirectionalPose(self.progress, { sectionId: "honors" });
             },
           });
         }
@@ -654,13 +729,13 @@ export function useDescentChoreography({
           ScrollTrigger.create({
             trigger: contactEl,
             start: "top 65%",
-            end: "bottom 85%",
+            end: "bottom 78%",
             onEnter: () => setWillChange(stageEl, true),
             onEnterBack: () => setWillChange(stageEl, true),
             onLeave: () => setWillChange(stageEl, false),
             onLeaveBack: () => setWillChange(stageEl, false),
             onUpdate: (self) => {
-              revealStagePose(self.progress < 0.48 ? "fall3" : "fall4");
+              revealDirectionalPose(self.progress, { sectionId: "contact", isFinalSection: true });
             },
           });
         }
@@ -697,7 +772,7 @@ export function useDescentChoreography({
             handedOff = false;
             footerLocked = false;
             stageEl.style.opacity = "1";
-            showOnlyPose(poseRefs, "fall4");
+            poseCtrl.setTarget("fall4");
             gsap.set(stageEl, {
               x: lastBodyWaypoint.x,
               y: lastBodyWaypoint.y,
@@ -727,7 +802,7 @@ export function useDescentChoreography({
                   ? 1
                   : Math.max(0, 1 - (p - fadeStart) / (handoffAt - fadeStart));
               stageEl.style.opacity = stageAlpha.toFixed(3);
-              showOnlyPose(poseRefs, "fall4");
+              poseCtrl.setTarget(p >= 0.34 ? "fall10" : "fall4");
 
               const rawT = Math.min(1, p / handoffAt);
               const easeP = rawT * rawT * (3 - 2 * rawT);
@@ -822,8 +897,15 @@ export function useDescentChoreography({
       ScrollTrigger.refresh();
     });
 
+    const poseMap = poseRefs.current;
     return () => {
       window.cancelAnimationFrame(rafRefresh);
+      poseCtrl.reset();
+      if (poseMap) {
+        Object.values(poseMap).forEach((el) => {
+          if (el) gsap.killTweensOf(el);
+        });
+      }
       mm.revert();
     };
   }, [

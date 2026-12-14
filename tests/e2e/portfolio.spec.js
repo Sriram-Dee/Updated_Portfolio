@@ -270,7 +270,9 @@ test.describe("Portfolio V3 E2E, Responsive & Accessibility", () => {
     expect(startBox.width).toBeGreaterThanOrEqual(44);
     expect(startBox.height).toBeGreaterThanOrEqual(44);
     await startBtn.click();
-    await expect(footer.getByRole("button", { name: /jump|play again/i })).toBeVisible();
+    await expect(
+      footer.getByTestId("runner-jump-btn").or(footer.getByRole("button", { name: /play again/i })),
+    ).toBeVisible();
   });
 
   test("project postcard opens /projects/:id overlay, Escape restores focus & scroll, /projects filters tags, and theme toggle persists", async ({
@@ -283,6 +285,7 @@ test.describe("Portfolio V3 E2E, Responsive & Accessibility", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Sriram R" }),
     ).toBeVisible();
+    await expect(page.getByTestId("gsap-intro-curtain")).toBeHidden({ timeout: 6000 });
 
     const cardBtn = page.getByRole("button", { name: /draco fitness/i }).first();
     await cardBtn.scrollIntoViewIfNeeded();

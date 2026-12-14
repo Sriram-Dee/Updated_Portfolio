@@ -279,11 +279,19 @@ export default function PortfolioShell({
       if (!wrapperEl || !wrapperEl.scrollTop) return;
       const offset = wrapperEl.scrollTop;
       wrapperEl.scrollTop = 0;
-      const nextY = (window.scrollY ?? window.pageYOffset ?? 0) + offset;
-      smootherRef.current?.scrollTop(nextY);
-      window.scrollTo(0, nextY);
+      const currentY =
+        smootherRef.current?.scrollTop?.() ??
+        (window.scrollY ?? window.pageYOffset ?? 0);
+      const nextY = currentY + offset;
+      if (smootherRef.current) {
+        smootherRef.current.scrollTop(nextY);
+      } else {
+        window.scrollTo(0, nextY);
+      }
     };
     wrapperEl?.addEventListener("scroll", onWrapperScroll, { passive: true });
+    wrapperEl?.addEventListener("focusin", onWrapperScroll, true);
+    wrapperEl?.addEventListener("pointerdown", onWrapperScroll, true);
 
     Promise.all([
       import("gsap"),
@@ -305,6 +313,18 @@ export default function PortfolioShell({
           smoothTouch: 0.1,
           effects: false,
           ignoreMobileResize: true,
+          onFocusIn: (_self, event) => {
+            const target = event?.target;
+            if (!target || typeof target.getBoundingClientRect !== "function") {
+              return false;
+            }
+            const rect = target.getBoundingClientRect();
+            const vh = window.innerHeight || 800;
+            if (rect.bottom > 0 && rect.top < vh) {
+              return false;
+            }
+            return true;
+          },
         });
         smootherRef.current = smoother;
       })
@@ -337,6 +357,8 @@ export default function PortfolioShell({
     return () => {
       cancelled = true;
       wrapperEl?.removeEventListener("scroll", onWrapperScroll);
+      wrapperEl?.removeEventListener("focusin", onWrapperScroll, true);
+      wrapperEl?.removeEventListener("pointerdown", onWrapperScroll, true);
       document.removeEventListener("click", handleHashLinkClick);
       smoother?.kill?.();
       if (smootherRef.current === smoother) {

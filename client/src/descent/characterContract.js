@@ -28,6 +28,12 @@ export const CHARACTER_POSES = Object.freeze({
   fall2: "/images/character/fall-2.webp",
   fall3: "/images/character/fall-3.webp",
   fall4: "/images/character/fall-4.webp",
+  fall5: "/images/character/fall-5.webp",
+  fall6: "/images/character/fall-6.webp",
+  fall7: "/images/character/fall-7.webp",
+  fall8: "/images/character/fall-8.webp",
+  fall9: "/images/character/fall-9.webp",
+  fall10: "/images/character/fall-10.webp",
   landed: "/images/character/landed.webp",
   idle: "/images/character/idle.webp",
 });

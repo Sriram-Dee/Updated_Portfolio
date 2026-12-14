@@ -14,11 +14,24 @@ import { useDescentChoreography } from "./useDescentChoreography";
 
 export { HeroCharacterSlot, getHeroSeatedVisibility, subscribeHeroSeatedVisibility };
 
-const DESCENT_POSE_KEYS = ["fall1", "fall2", "fall3", "fall4", "landed", "idle"];
+const DESCENT_POSE_KEYS = [
+  "fall1",
+  "fall2",
+  "fall3",
+  "fall4",
+  "fall5",
+  "fall6",
+  "fall7",
+  "fall8",
+  "fall9",
+  "fall10",
+  "landed",
+  "idle",
+];
 
 /**
  * Full-page fixed character descent overlay + reduced-motion static landing badge.
- * Cross-fades `fall-1..4` across parabolic section ledges, slams down with a
+ * Cross-fades `fall-1..10` across parabolic section ledges, slams down with a
  * 3-point Superhero Landing (`landed.webp` + shockwave ring), and transforms cleanly
  * into Sriram's calm standing `idle.webp` pose at the footer launchpad.
  */
@@ -36,6 +49,12 @@ export function DescentStage({
     fall2: null,
     fall3: null,
     fall4: null,
+    fall5: null,
+    fall6: null,
+    fall7: null,
+    fall8: null,
+    fall9: null,
+    fall10: null,
     landed: null,
     idle: null,
   });
@@ -149,7 +168,7 @@ export function DescentStage({
             loading="lazy"
             decoding="async"
             data-descent-pose={key}
-            className="pointer-events-none absolute inset-0 h-full w-full object-contain drop-shadow-[0_18px_28px_rgba(11,18,32,0.34)] motion-safe:transition-opacity motion-safe:duration-300 motion-safe:ease-out"
+            className="pointer-events-none absolute inset-0 h-full w-full object-contain drop-shadow-[0_18px_28px_rgba(11,18,32,0.34)]"
             style={{ opacity: 0 }}
           />
         ))}

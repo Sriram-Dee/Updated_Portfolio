@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, CodeXml } from "lucide-react";
 import HeroCharacterSlot from "@/descent/HeroCharacterSlot";
 import { isIntroCurtainActive } from "@/components/portfolio/IntroCurtain";
-import { buildVectorWordmarkLayout } from "@/components/portfolio/vectorWordmark";
 import { PhoneOnCable } from "@/interactions/PhoneOnCable";
 import { playTick } from "@/interactions/soundEngine";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -30,18 +29,13 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
   const [mouseOffset, setMouseOffset] = useState({ x: 0, y: 0 });
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const headingRef = useRef(null);
+  const ribbonSvgRef = useRef(null);
 
   const name = resolvedProfile?.name || "Sriram R";
   const parts = name.trim().split(/\s+/);
-  const displayWord = (parts[0] || "SRIRAM").toUpperCase();
-  const trailingWord = parts.slice(1).join(" ").toUpperCase();
-  const heroWordLayout = useMemo(
-    () => buildVectorWordmarkLayout(displayWord, 12),
-    [displayWord]
-  );
-  const prefersReducedMotion =
-    typeof window !== "undefined" &&
-    Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  const displayWord = parts[0] || "SRIRAM";
+  const trailingWord = parts.slice(1).join(" ");
+  const displayLetters = useMemo(() => Array.from(displayWord), [displayWord]);
   const title = resolvedProfile?.title || "Software Developer & AI Engineer";
   const rawTagline =
     typeof resolvedProfile?.tagline === "string"
@@ -67,12 +61,13 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
     setHeroImgFailed(false);
   }, [resolvedProfile?.avatar]);
 
-  // Cinematic GSAP DrawSVG stroke-to-fill choreography on Hero vector name
-  // Synchronized cleanly with IntroCurtain exit via portfolio:intro-done
+  // Editorial Awwwards masked Archivo Black letter reveal + flowing DrawSVG ribbon sweep
   useEffect(() => {
     const root = headingRef.current;
     if (!root || typeof window === "undefined") return undefined;
-    if (prefersReducedMotion) return undefined;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      return undefined;
+    }
 
     let cancelled = false;
     let ctx = null;
@@ -83,107 +78,67 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
     };
     window.addEventListener("portfolio:intro-done", handleIntroDone);
 
-    const fillFallbackTimer = window.setTimeout(() => {
-      if (cancelled || !headingRef.current) return;
-      headingRef.current.querySelectorAll('[data-hero-fill="glyph"]').forEach((node) => {
-        if (node.style.opacity === "0") node.style.opacity = "1";
-      });
-    }, 2600);
-
     Promise.all([import("gsap"), import("gsap/DrawSVGPlugin")])
       .then(([{ default: gsap }, { DrawSVGPlugin }]) => {
         if (cancelled || !headingRef.current) return;
         gsap.registerPlugin(DrawSVGPlugin);
 
-        const outlineStrokes = headingRef.current.querySelectorAll('[data-hero-draw="glyph"]');
-        const wingLines = headingRef.current.querySelectorAll('[data-hero-draw="wing"]');
-        const pulseStrokes = headingRef.current.querySelectorAll('[data-hero-draw="pulse"]');
-        const fillPaths = headingRef.current.querySelectorAll('[data-hero-fill="glyph"]');
-        const badgeNodes = headingRef.current.querySelectorAll('[data-hero-badge="true"]');
-
-        if (!outlineStrokes.length) return;
+        const chars = headingRef.current.querySelectorAll('[data-hero-char="true"]');
+        const ribbonPaths =
+          ribbonSvgRef.current?.querySelectorAll('[data-hero-ribbon="true"]') || [];
+        if (!chars.length) return;
 
         ctx = gsap.context(() => {
           const pausedAtMount = isIntroCurtainActive();
           const tl = gsap.timeline({
             paused: pausedAtMount,
-            delay: pausedAtMount ? 0.05 : 0.08,
+            delay: pausedAtMount ? 0.04 : 0.06,
           });
 
-          // Ensure initial pre-draw state cleanly before reveal starts
-          gsap.set([...outlineStrokes, ...wingLines], { drawSVG: "0%" });
-          gsap.set(pulseStrokes, { drawSVG: "0% 18%", opacity: 0 });
-          gsap.set(fillPaths, { opacity: 0 });
-          gsap.set(badgeNodes, { opacity: 0, scale: 0.7 });
+          if (ribbonPaths.length) {
+            gsap.set(ribbonPaths, { drawSVG: "0%", opacity: 0.85 });
+          }
 
-          // Act I: DrawSVG laser traces architectural wings and block glyph outlines center-out
-          tl.to(wingLines, {
-            drawSVG: "100%",
-            duration: 0.72,
-            stagger: 0.08,
-            ease: "power2.inOut",
-          })
-            .to(
-              outlineStrokes,
+          tl.fromTo(
+            chars,
+            {
+              yPercent: 112,
+              rotateX: -42,
+              skewY: 6,
+              transformOrigin: "50% 80% -42px",
+            },
+            {
+              yPercent: 0,
+              rotateX: 0,
+              skewY: 0,
+              duration: 0.92,
+              stagger: { each: 0.055, from: "center" },
+              ease: "expo.out",
+            },
+            0
+          );
+
+          if (ribbonPaths.length) {
+            tl.to(
+              ribbonPaths,
               {
                 drawSVG: "100%",
                 duration: 1.05,
-                stagger: { each: 0.08, from: "center" },
-                ease: "power2.inOut",
+                stagger: 0.1,
+                ease: "power3.inOut",
               },
               0.08
-            )
-            // Act II: Heavy architectural display fill sweeps into traced outlines
-            .to(
-              fillPaths,
+            ).to(
+              ribbonPaths,
               {
-                opacity: 1,
-                duration: 0.48,
-                stagger: { each: 0.055, from: "center" },
+                drawSVG: "18% 92%",
+                opacity: 0.42,
+                duration: 0.85,
                 ease: "power2.out",
               },
-              0.78
-            )
-            .to(
-              outlineStrokes,
-              {
-                opacity: 0.34,
-                duration: 0.5,
-                ease: "power1.out",
-              },
-              1.05
-            )
-            .to(
-              badgeNodes,
-              {
-                opacity: 0.88,
-                scale: 1,
-                duration: 0.4,
-                ease: "back.out(1.7)",
-              },
-              1.02
-            )
-            // Act III: Dramatic DrawSVG laser sheen sweep that glides cleanly across the rim and settles
-            .to(
-              pulseStrokes,
-              {
-                opacity: 0.95,
-                duration: 0.28,
-                ease: "sine.inOut",
-              },
-              1.18
-            )
-            .fromTo(
-              pulseStrokes,
-              { drawSVG: "0% 18%" },
-              {
-                drawSVG: "100% 100%",
-                duration: 1.15,
-                stagger: { each: 0.1, from: "center" },
-                ease: "power2.inOut",
-              },
-              1.18
+              1.1
             );
+          }
 
           triggerReveal = () => {
             if (tl.paused()) tl.play(0);
@@ -193,21 +148,14 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
           }
         }, headingRef);
       })
-      .catch(() => {
-        if (!cancelled && headingRef.current) {
-          headingRef.current.querySelectorAll('[data-hero-fill="glyph"]').forEach((node) => {
-            node.style.opacity = "1";
-          });
-        }
-      });
+      .catch(() => {});
 
     return () => {
       cancelled = true;
-      window.clearTimeout(fillFallbackTimer);
       window.removeEventListener("portfolio:intro-done", handleIntroDone);
       ctx?.revert?.();
     };
-  }, [displayWord, prefersReducedMotion, trailingWord]);
+  }, [displayWord, trailingWord]);
 
   const handleMouseMove = (event) => {
     if (
@@ -234,7 +182,7 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
           : "linear-gradient(180deg, #071024 0%, #0D1B38 50%, var(--color-main) 100%)",
       }}
     >
-      {/* Multi-plane Atmospheric Clouds / Stratosphere Parallax Horizon (GPU radial gradients — zero blur-filter TBT cost) */}
+      {/* Multi-plane Atmospheric Clouds / Stratosphere Parallax Horizon */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
@@ -261,7 +209,6 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
             transform: `translate3d(${mouseOffset.x * -0.55}px, ${mouseOffset.y * 0.4}px, 0)`,
           }}
         />
-        {/* Crisp Horizon Cloud Silhouette Band */}
         <svg
           viewBox="0 0 1440 340"
           preserveAspectRatio="none"
@@ -297,113 +244,88 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
         </span>
       </div>
 
-      {/* Main Centerpiece: Giant Edge-to-Edge Typography (z-10) Directly Behind Seated Character (z-20) */}
+      {/* Main Centerpiece: Giant Edge-to-Edge Archivo Black Typography (z-10) Directly Behind Seated Character (z-20) */}
       <div className="relative z-10 my-auto flex w-full items-center justify-center px-2 sm:px-6 py-2">
+        {/* Outer wrapper owns exact vertical centering; inner wrappers isolate ScrollTrigger parallax & mouse offset so dragging phone never shifts heading Y */}
         <div
-          data-parallax-depth="0.45"
-          className="pointer-events-none absolute inset-x-0 top-[40%] z-10 flex -translate-y-1/2 items-center justify-center overflow-hidden px-1 py-4 select-none"
-          style={{
-            transform: `translate3d(${mouseOffset.x * -0.45}px, ${mouseOffset.y * -0.25}px, 0)`,
-          }}
+          data-hero-name-anchor="true"
+          className="pointer-events-none absolute inset-x-0 top-[40%] z-10 -translate-y-1/2 select-none"
         >
-          <h1
-            ref={headingRef}
-            id={headingId}
-            aria-label={name}
-            className="font-display relative flex w-full items-center justify-center uppercase"
-            style={{
-              color: isLight ? "#0F172A" : "var(--color-text-primary)",
-              filter: isLight
-                ? "drop-shadow(0 20px 44px rgba(15, 23, 42, 0.12))"
-                : "drop-shadow(0 20px 60px rgba(34, 211, 238, 0.18))",
-            }}
-          >
-            <span className="sr-only">{name}</span>
-            <svg
-              aria-hidden="true"
-              viewBox={`-26 -20 ${heroWordLayout.width + (trailingWord ? 64 : 52)} ${heroWordLayout.height + 44}`}
-              className="block h-auto w-[92vw] sm:w-[86vw] md:w-[min(80vw,1040px)] max-h-[28vh] overflow-visible"
+          <div data-parallax-depth="0.45" className="flex w-full items-center justify-center overflow-hidden px-1 py-6">
+            <div
+              className="relative flex w-full flex-col items-center justify-center"
+              style={{
+                transform: `translate3d(${mouseOffset.x * -0.45}px, ${mouseOffset.y * -0.25}px, 0)`,
+              }}
             >
-              <defs>
-                <linearGradient id="hero-draw-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="var(--color-accent)" />
-                  <stop offset="50%" stopColor="var(--color-accent-secondary, var(--color-accent))" />
-                  <stop offset="100%" stopColor="var(--color-accent)" />
-                </linearGradient>
-              </defs>
-
-              {/* Architectural hairline baseline + framing ticks traced with DrawSVG */}
-              <g fill="none" stroke="url(#hero-draw-grad)" strokeLinecap="round" opacity="0.55">
-                <path
-                  data-hero-draw="wing"
-                  d={`M -18 134 L ${Math.round(heroWordLayout.width * 0.28)} 134`}
-                  strokeWidth="2"
-                />
-                <path
-                  data-hero-draw="wing"
-                  d={`M ${heroWordLayout.width + 18} 134 L ${Math.round(heroWordLayout.width * 0.72)} 134`}
-                  strokeWidth="2"
-                />
-                <path
-                  data-hero-draw="wing"
-                  d="M -18 14 L -18 -10 L 8 -10"
-                  strokeWidth="1.8"
-                />
-              </g>
-
-              {heroWordLayout.letters.map((glyph) => (
-                <g key={glyph.key} transform={`translate(${glyph.x}, 0)`}>
+              {/* Subtle flowing DrawSVG calligraphy ribbons weaving smoothly behind display letters */}
+              <svg
+                ref={ribbonSvgRef}
+                aria-hidden="true"
+                viewBox="0 0 1200 220"
+                preserveAspectRatio="xMidYMid meet"
+                className="pointer-events-none absolute inset-x-0 top-1/2 h-auto w-[96vw] max-w-[1160px] -translate-y-1/2 overflow-visible"
+              >
+                <defs>
+                  <linearGradient id="hero-ribbon-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.1" />
+                    <stop offset="50%" stopColor="var(--color-accent-secondary, var(--color-accent))" stopOpacity="0.8" />
+                    <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0.15" />
+                  </linearGradient>
+                </defs>
+                <g fill="none" stroke="url(#hero-ribbon-grad)" strokeLinecap="round">
                   <path
-                    data-hero-fill="glyph"
-                    d={glyph.fillD}
-                    fill={isLight ? "#0F172A" : "var(--color-text-primary)"}
-                    fillRule="evenodd"
-                    style={{ opacity: prefersReducedMotion ? 1 : 0 }}
+                    data-hero-ribbon="true"
+                    d="M 40 165 C 260 65, 480 205, 710 115 C 910 35, 1050 135, 1165 95"
+                    strokeWidth="2.5"
+                    style={{ opacity: 0 }}
                   />
-                  {glyph.strokes.map((dStr, sIdx) => (
-                    <path
-                      key={`outline-${sIdx}`}
-                      data-hero-draw="glyph"
-                      d={dStr}
-                      fill="none"
-                      stroke="url(#hero-draw-grad)"
-                      strokeWidth="2.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  ))}
-                  {glyph.strokes.map((dStr, sIdx) => (
-                    <path
-                      key={`pulse-${sIdx}`}
-                      data-hero-draw="pulse"
-                      d={dStr}
-                      fill="none"
-                      stroke="var(--color-accent)"
-                      strokeWidth="3.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      style={{ opacity: 0 }}
-                    />
-                  ))}
+                  <path
+                    data-hero-ribbon="true"
+                    d="M 90 190 Q 600 138 1110 185"
+                    strokeWidth="1.6"
+                    style={{ opacity: 0 }}
+                  />
                 </g>
-              ))}
+              </svg>
 
-              {trailingWord ? (
-                <text
-                  data-hero-badge="true"
-                  x={heroWordLayout.width + 12}
-                  y="24"
-                  fill={isLight ? "#0F172A" : "var(--color-text-primary)"}
-                  fontSize="28"
-                  fontWeight="900"
-                  letterSpacing="2"
-                  style={{ opacity: prefersReducedMotion ? 0.85 : 0 }}
-                >
-                  {trailingWord}
-                </text>
-              ) : null}
-            </svg>
-          </h1>
+              <h1
+                ref={headingRef}
+                id={headingId}
+                aria-label={name}
+                className="font-display relative z-10 text-center uppercase whitespace-nowrap leading-[0.8] tracking-[-0.058em]"
+                style={{
+                  fontSize: "clamp(4.8rem, min(22.5vw, 29vh), 18.5rem)",
+                  color: isLight ? "#0F172A" : "var(--color-text-primary)",
+                  textShadow: isLight
+                    ? "0 20px 60px rgba(15, 23, 42, 0.1)"
+                    : "0 20px 70px rgba(34, 211, 238, 0.16)",
+                  perspective: "1000px",
+                }}
+              >
+                {displayLetters.map((char, idx) => (
+                  <span
+                    key={`${char}-${idx}`}
+                    data-hero-char="true"
+                    aria-hidden="true"
+                    className="inline-block will-change-transform"
+                  >
+                    {char}
+                  </span>
+                ))}
+                {trailingWord ? (
+                  <span
+                    data-hero-char="true"
+                    aria-hidden="true"
+                    className="ml-1.5 inline-block align-top text-[0.2em] tracking-normal opacity-80"
+                  >
+                    {" "}
+                    {trailingWord}
+                  </span>
+                ) : null}
+              </h1>
+            </div>
+          </div>
         </div>
 
         {/* Centered Seated Sriram Overlapping Giant Display Typography */}
@@ -435,80 +357,88 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
               className="pointer-events-none mx-auto -mt-4 h-5 w-52 sm:w-64 rounded-full blur-md"
               style={{
                 background: isLight
-                  ? "radial-gradient(ellipse at center, rgba(15,23,42,0.22) 0%, transparent 70%)"
-                  : "radial-gradient(ellipse at center, rgba(0,0,0,0.55) 0%, transparent 72%)",
+                  ? "radial-gradient(closest-side, rgba(15,23,42,0.22), transparent)"
+                  : "radial-gradient(closest-side, rgba(0,0,0,0.65), transparent)",
               }}
             />
           </div>
         </div>
       </div>
 
-      {/* Editorial Lower Anchor Row: Left Role + CTAs, Right Profile Card + Links + Scroll Cue */}
-      <div data-hero-ui="true" className="container relative z-30 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-3 max-w-md">
-          <div className="inline-flex items-center gap-2 font-mono text-xs sm:text-sm font-semibold uppercase tracking-[0.18em]">
-            <CodeXml size={16} style={{ color: "var(--color-accent)" }} aria-hidden="true" />
-            <span style={{ color: "var(--color-text-primary)" }}>{title}</span>
-          </div>
-
+      {/* Bottom Editorial Micro-Bar: Identity Left + Actions Right */}
+      <div
+        data-hero-ui="true"
+        className="container relative z-30 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between pb-1"
+      >
+        <div className="max-w-lg">
           <div
-            className="text-sm sm:text-base leading-relaxed"
+            className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.18em]"
+            style={{ color: "var(--color-accent)" }}
+          >
+            <CodeXml size={13} aria-hidden="true" />
+            <span>{title}</span>
+          </div>
+          <p
+            className="mt-1 text-sm sm:text-base leading-snug line-clamp-1"
             style={{ color: "var(--color-text-secondary)" }}
           >
             {renderSafeLines(tagline)}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2.5">
             <a
               href="#work"
-              onClick={() => playTick(980)}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold shadow-sm transition-transform hover:-translate-y-0.5"
+              onClick={() => playTick(960)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 py-2 text-xs sm:text-sm font-semibold transition-transform hover:-translate-y-0.5"
               style={{
                 backgroundColor: "var(--color-accent)",
                 color: "var(--color-on-accent)",
+                boxShadow: "0 10px 26px -10px var(--color-accent)",
               }}
             >
               <span>Explore Work</span>
-              <ArrowDownRight size={16} aria-hidden="true" />
+              <ArrowDownRight size={15} aria-hidden="true" />
             </a>
             <a
               href="#contact"
               onClick={() => playTick(880)}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-semibold backdrop-blur-md transition-colors"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 py-2 text-xs sm:text-sm font-semibold backdrop-blur-md transition-transform hover:-translate-y-0.5"
               style={{
-                backgroundColor: "color-mix(in srgb, var(--color-secondary) 80%, transparent)",
+                backgroundColor:
+                  "color-mix(in srgb, var(--color-secondary) 82%, transparent)",
                 borderColor: "var(--color-border)",
                 color: "var(--color-text-primary)",
               }}
             >
               <span>Get in touch</span>
-              <ArrowUpRight size={16} aria-hidden="true" />
+              <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3">
-          {!heroImgFailed && avatarSrc ? (
+        {/* Minimalist Profile Chip + Social Links + Dive Prompt */}
+        <div className="flex flex-wrap items-center gap-2.5 sm:justify-end">
+          {avatarSrc && !heroImgFailed && (
             <div
-              className="inline-flex items-center gap-2.5 rounded-full border p-1.5 pr-3.5 backdrop-blur-md"
+              className="hidden sm:inline-flex items-center gap-2.5 rounded-full border pl-1.5 pr-3.5 py-1.5 backdrop-blur-md"
               style={{
-                backgroundColor: "color-mix(in srgb, var(--color-secondary) 82%, transparent)",
+                backgroundColor:
+                  "color-mix(in srgb, var(--color-secondary) 78%, transparent)",
                 borderColor: "var(--color-border)",
               }}
             >
               <img
                 src={avatarSrc}
                 srcSet={avatarSrcSet || undefined}
-                sizes="44px"
+                sizes="40px"
                 alt={`${name} portrait`}
                 width={96}
                 height={96}
-                loading="eager"
                 decoding="async"
+                fetchPriority="high"
                 onError={() => setHeroImgFailed(true)}
-                className="h-10 w-10 rounded-full object-cover"
+                className="h-8 w-8 rounded-full object-cover"
               />
-              <div className="leading-tight">
+              <div className="text-left leading-tight">
                 <p
                   className="text-xs font-semibold"
                   style={{ color: "var(--color-text-primary)" }}
@@ -516,84 +446,82 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
                   {name}
                 </p>
                 <p
-                  className="text-[11px]"
+                  className="text-[10px]"
                   style={{ color: "var(--color-text-muted)" }}
                 >
                   Drag phone · Scroll to drop
                 </p>
               </div>
             </div>
-          ) : null}
+          )}
 
-          <div className="flex items-center gap-2">
-            {githubUrl && (
-              <a
-                href={githubUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="GitHub profile"
-                onClick={() => playTick(1120)}
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-full border px-4 py-2 text-xs font-semibold backdrop-blur-md transition-colors"
-                style={{
-                  backgroundColor: "color-mix(in srgb, var(--color-secondary) 80%, transparent)",
-                  borderColor: "var(--color-border)",
-                  color: "var(--color-text-primary)",
-                }}
-              >
-                GitHub
-                <ArrowUpRight size={13} aria-hidden="true" />
-              </a>
-            )}
-            {linkedinUrl && (
-              <a
-                href={linkedinUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="LinkedIn profile"
-                onClick={() => playTick(1120)}
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-full border px-4 py-2 text-xs font-semibold backdrop-blur-md transition-colors"
-                style={{
-                  backgroundColor: "color-mix(in srgb, var(--color-secondary) 80%, transparent)",
-                  borderColor: "var(--color-border)",
-                  color: "var(--color-text-primary)",
-                }}
-              >
-                LinkedIn
-                <ArrowUpRight size={13} aria-hidden="true" />
-              </a>
-            )}
-            {twitterUrl && (
-              <a
-                href={twitterUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Twitter profile"
-                onClick={() => playTick(1120)}
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-full border px-4 py-2 text-xs font-semibold backdrop-blur-md transition-colors"
-                style={{
-                  backgroundColor: "color-mix(in srgb, var(--color-secondary) 80%, transparent)",
-                  borderColor: "var(--color-border)",
-                  color: "var(--color-text-primary)",
-                }}
-              >
-                Twitter
-                <ArrowUpRight size={13} aria-hidden="true" />
-              </a>
-            )}
-          </div>
+          {githubUrl && (
+            <a
+              href={githubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="GitHub profile"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-md transition-colors"
+              style={{
+                backgroundColor:
+                  "color-mix(in srgb, var(--color-secondary) 78%, transparent)",
+                borderColor: "var(--color-border)",
+                color: "var(--color-text-primary)",
+              }}
+            >
+              GitHub <ArrowUpRight size={12} aria-hidden="true" />
+            </a>
+          )}
+          {linkedinUrl && (
+            <a
+              href={linkedinUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="LinkedIn profile"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-md transition-colors"
+              style={{
+                backgroundColor:
+                  "color-mix(in srgb, var(--color-secondary) 78%, transparent)",
+                borderColor: "var(--color-border)",
+                color: "var(--color-text-primary)",
+              }}
+            >
+              LinkedIn <ArrowUpRight size={12} aria-hidden="true" />
+            </a>
+          )}
+          {twitterUrl && (
+            <a
+              href={twitterUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Twitter profile"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-md transition-colors"
+              style={{
+                backgroundColor:
+                  "color-mix(in srgb, var(--color-secondary) 78%, transparent)",
+                borderColor: "var(--color-border)",
+                color: "var(--color-text-primary)",
+              }}
+            >
+              X <ArrowUpRight size={12} aria-hidden="true" />
+            </a>
+          )}
 
           <a
             href="#about"
-            aria-label="Scroll down to About section"
-            onClick={() => playTick(880)}
-            className="hero-float-cue hidden lg:inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-mono uppercase tracking-[0.15em]"
+            onClick={() => playTick(800)}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] backdrop-blur-md transition-transform hover:translate-y-0.5"
             style={{
-              backgroundColor: "var(--color-main)",
+              backgroundColor:
+                "color-mix(in srgb, var(--color-secondary) 78%, transparent)",
               borderColor: "var(--color-border)",
-              color: "var(--color-accent)",
+              color: "var(--color-text-secondary)",
             }}
           >
-            Jump ↓
+            Jump
+            <span aria-hidden="true" className="animate-bounce">
+              ↓
+            </span>
           </a>
         </div>
       </div>

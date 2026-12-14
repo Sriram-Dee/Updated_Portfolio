@@ -491,7 +491,6 @@ export default function PortfolioShell({
           );
 
           const isDeferredSecondary =
-            id === "skills" ||
             id === "experience" ||
             id === "education" ||
             id === "honors";

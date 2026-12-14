@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, CodeXml } from "lucide-react";
 import HeroCharacterSlot from "@/descent/HeroCharacterSlot";
+import { isIntroCurtainActive } from "@/components/portfolio/IntroCurtain";
 import { PhoneOnCable } from "@/interactions/PhoneOnCable";
 import { playTick } from "@/interactions/soundEngine";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -58,7 +59,7 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
     setHeroImgFailed(false);
   }, [resolvedProfile?.avatar]);
 
-  // Subtle staggered GSAP letter motion behind seated Sriram (dynamic import preserves initial JS budget)
+  // Cinematic GSAP showreel reveal + center-out ambient breath (dynamically imported to preserve initial JS budget)
   useEffect(() => {
     const root = headingRef.current;
     if (!root || typeof window === "undefined") return undefined;
@@ -68,6 +69,12 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
 
     let cancelled = false;
     let ctx = null;
+    let triggerReveal = null;
+
+    const handleIntroDone = () => {
+      if (triggerReveal) triggerReveal();
+    };
+    window.addEventListener("portfolio:intro-done", handleIntroDone);
 
     import("gsap")
       .then(({ default: gsap }) => {
@@ -76,32 +83,51 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
         if (!chars.length) return;
 
         ctx = gsap.context(() => {
-          gsap.fromTo(
-            chars,
-            { y: 26, rotateX: -22, scale: 0.94 },
-            {
-              y: 0,
-              rotateX: 0,
-              scale: 1,
-              duration: 0.72,
-              stagger: 0.05,
-              ease: "back.out(1.45)",
-            }
-          );
+          const pausedAtMount = isIntroCurtainActive();
+          const tl = gsap.timeline({
+            paused: pausedAtMount,
+            delay: pausedAtMount ? 0.08 : 0.06,
+          });
 
-          gsap.to(chars, {
-            y: -6,
-            duration: 2.1,
+          tl.fromTo(
+            chars,
+            {
+              yPercent: 112,
+              rotateX: -48,
+              skewY: 7,
+              scale: 1.18,
+              transformOrigin: "50% 80% -40px",
+            },
+            {
+              yPercent: 0,
+              rotateX: 0,
+              skewY: 0,
+              scale: 1,
+              duration: 0.92,
+              stagger: { each: 0.055, from: "center" },
+              ease: "expo.out",
+            }
+          ).to(chars, {
+            y: -7,
+            scale: 1.02,
+            duration: 2.3,
             stagger: { each: 0.14, from: "center", repeat: -1, yoyo: true },
             ease: "sine.inOut",
-            delay: 0.75,
           });
+
+          triggerReveal = () => {
+            if (tl.paused()) tl.play(0);
+          };
+          if (!isIntroCurtainActive() && tl.paused()) {
+            tl.play(0);
+          }
         }, headingRef);
       })
       .catch(() => {});
 
     return () => {
       cancelled = true;
+      window.removeEventListener("portfolio:intro-done", handleIntroDone);
       ctx?.revert?.();
     };
   }, [displayWord, trailingWord]);
@@ -198,7 +224,7 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
       <div className="relative z-10 my-auto flex w-full items-center justify-center px-2 sm:px-6 py-2">
         <div
           data-parallax-depth="0.45"
-          className="pointer-events-none absolute inset-x-0 top-[41%] z-10 flex -translate-y-1/2 items-center justify-center select-none"
+          className="pointer-events-none absolute inset-x-0 top-[40%] z-10 flex -translate-y-1/2 items-center justify-center overflow-hidden px-1 py-4 select-none"
           style={{
             transform: `translate3d(${mouseOffset.x * -0.45}px, ${mouseOffset.y * -0.25}px, 0)`,
           }}
@@ -207,14 +233,14 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
             ref={headingRef}
             id={headingId}
             aria-label={name}
-            className="font-display text-center uppercase whitespace-nowrap leading-[0.82] tracking-[-0.055em]"
+            className="font-display text-center uppercase whitespace-nowrap leading-[0.8] tracking-[-0.058em]"
             style={{
-              fontSize: "clamp(4.1rem, min(19.5vw, 25vh), 15.5rem)",
+              fontSize: "clamp(4.8rem, min(22.5vw, 29vh), 18.5rem)",
               color: isLight ? "#0F172A" : "var(--color-text-primary)",
               textShadow: isLight
                 ? "0 20px 60px rgba(15, 23, 42, 0.1)"
                 : "0 20px 70px rgba(34, 211, 238, 0.16)",
-              perspective: "800px",
+              perspective: "1000px",
             }}
           >
             {Array.from(displayWord).map((char, idx) => (

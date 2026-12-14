@@ -47,6 +47,9 @@ export function CharacterRunner({
   const rafRef = useRef(null);
   const lastTimeRef = useRef(null);
   const inViewRef = useRef(true);
+  const gameoverAtRef = useRef(0);
+
+  const [playAgainReady, setPlayAgainReady] = useState(false);
 
   const [hud, setHud] = useState({
     status: stateRef.current.status,
@@ -106,6 +109,7 @@ export function CharacterRunner({
       const events = stepRunnerEngine(stateRef.current, dt);
       if (events.milestone) playScore();
       if (events.crashed) {
+        gameoverAtRef.current = typeof performance !== "undefined" ? performance.now() : Date.now();
         playCrash();
         drawFrame();
         syncHud();
@@ -120,9 +124,38 @@ export function CharacterRunner({
     [drawFrame, stopLoop, syncHud]
   );
 
+  useEffect(() => {
+    if (hud.status !== "gameover") {
+      setPlayAgainReady(false);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      setPlayAgainReady(true);
+    }, 1600);
+    return () => window.clearTimeout(timer);
+  }, [hud.status]);
+
   const handleAction = useCallback(() => {
     const s = stateRef.current;
-    if (s.status === "idle" || s.status === "gameover") {
+    if (s.status === "gameover") {
+      const elapsed =
+        (typeof performance !== "undefined" ? performance.now() : Date.now()) -
+        gameoverAtRef.current;
+      if (!playAgainReady && elapsed < 1550) {
+        return;
+      }
+      startRunner(s);
+      jumpRunner(s);
+      playThrust();
+      colorsRef.current = readRunnerThemeColors();
+      drawFrame();
+      syncHud();
+      if (inViewRef.current && rafRef.current === null) {
+        rafRef.current = window.requestAnimationFrame(tick);
+      }
+      return;
+    }
+    if (s.status === "idle") {
       startRunner(s);
       jumpRunner(s);
       playThrust();
@@ -138,7 +171,7 @@ export function CharacterRunner({
     if (jumpRunner(s)) {
       playThrust();
     }
-  }, [drawFrame, syncHud, tick]);
+  }, [drawFrame, playAgainReady, syncHud, tick]);
 
   const handleDuck = useCallback(
     (active) => {
@@ -420,9 +453,9 @@ export function CharacterRunner({
 
         {hud.status !== "playing" && (
           <div
-            className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center"
+            className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5 px-4 text-center"
             style={{
-              backgroundColor: "color-mix(in srgb, var(--color-main) 45%, transparent)",
+              backgroundColor: "color-mix(in srgb, var(--color-main) 50%, transparent)",
             }}
           >
             <p className="font-display text-lg sm:text-2xl tracking-tight">
@@ -436,69 +469,83 @@ export function CharacterRunner({
             >
               {hud.reducedMotion
                 ? "Reduced motion enabled — steady paced run speed."
-                : "Tap track, press Space / ↑ to jump, ↓ to duck under BUG drones."}
+                : hud.status === "gameover" && !playAgainReady
+                  ? "Touchdown recorded · Preparing launchpad..."
+                  : "Tap track, press Space / ↑ to jump, ↓ to duck under BUG drones."}
             </p>
+            {hud.status === "gameover" && playAgainReady && (
+              <button
+                type="button"
+                data-testid="runner-play-again-btn"
+                onClick={handleAction}
+                className="pointer-events-auto mt-1 inline-flex min-h-[44px] min-w-[44px] items-center gap-2 rounded-full px-5 py-2 text-xs sm:text-sm font-semibold shadow-lg transition-transform hover:-translate-y-0.5"
+                style={{
+                  backgroundColor: "var(--color-accent)",
+                  color: "var(--color-on-accent)",
+                }}
+              >
+                <RotateCcw size={15} aria-hidden="true" />
+                <span>Play Again</span>
+              </button>
+            )}
           </div>
         )}
       </div>
 
-      {/* Accessible Controls Row (>= 44x44px hit targets) */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleAction}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-2 rounded-full px-5 py-2 text-xs sm:text-sm font-semibold transition-transform hover:-translate-y-0.5"
-            style={{
-              backgroundColor: "var(--color-accent)",
-              color: "var(--color-on-accent)",
-            }}
-          >
-            {hud.status === "gameover" ? (
-              <>
-                <RotateCcw size={15} aria-hidden="true" />
-                <span>Play Again</span>
-              </>
-            ) : hud.status === "playing" ? (
-              <>
-                <ArrowUp size={15} aria-hidden="true" />
-                <span>Jump</span>
-              </>
-            ) : (
-              <>
-                <Play size={15} aria-hidden="true" />
-                <span>Start Run</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onPointerDown={() => handleDuck(true)}
-            onPointerUp={() => handleDuck(false)}
-            onPointerLeave={() => handleDuck(false)}
-            onClick={() => {
-              handleDuck(true);
-              window.setTimeout(() => handleDuck(false), 360);
-            }}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-full border px-4 py-2 text-xs sm:text-sm font-semibold transition-colors"
-            style={{
-              backgroundColor: "var(--color-secondary)",
-              borderColor: "var(--color-border)",
-              color: "var(--color-text-primary)",
-            }}
-          >
-            <ArrowDown size={15} aria-hidden="true" />
-            <span>Duck</span>
-          </button>
-        </div>
+      {/* Balanced Left-Right Arcade Controls Row (Jump Left / Duck Right, >= 44x44px hit targets) */}
+      <div className="mt-3 flex w-full items-center justify-between gap-3">
+        <button
+          type="button"
+          data-testid="runner-jump-btn"
+          onClick={handleAction}
+          disabled={hud.status === "gameover" && !playAgainReady}
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs sm:text-sm font-semibold transition-all hover:-translate-y-0.5 disabled:opacity-45"
+          style={{
+            backgroundColor: "var(--color-accent)",
+            color: "var(--color-on-accent)",
+          }}
+        >
+          {hud.status === "idle" ? (
+            <>
+              <Play size={16} aria-hidden="true" />
+              <span>Start Run</span>
+            </>
+          ) : (
+            <>
+              <ArrowUp size={16} aria-hidden="true" />
+              <span>Jump</span>
+            </>
+          )}
+        </button>
 
         <span
-          className="font-mono text-[11px]"
+          className="hidden sm:inline font-mono text-[11px]"
           style={{ color: "var(--color-text-muted)" }}
         >
           {hud.status === "playing" ? "Running · Speed scaling active" : "Ready on Launchpad"}
         </span>
+
+        <button
+          type="button"
+          data-testid="runner-duck-btn"
+          disabled={hud.status === "gameover"}
+          onPointerDown={() => handleDuck(true)}
+          onPointerUp={() => handleDuck(false)}
+          onPointerLeave={() => handleDuck(false)}
+          onClick={() => {
+            handleDuck(true);
+            window.setTimeout(() => handleDuck(false), 360);
+          }}
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-full border px-5 py-2.5 text-xs sm:text-sm font-semibold transition-colors disabled:opacity-45"
+          style={{
+            backgroundColor: "var(--color-secondary)",
+            borderColor: "var(--color-border)",
+            color: "var(--color-text-primary)",
+          }}
+        >
+          <span>Duck</span>
+          <ArrowDown size={16} aria-hidden="true" />
+        </button>
       </div>
     </div>
   );

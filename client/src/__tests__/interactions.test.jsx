@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import IntroCurtain from "../components/portfolio/IntroCurtain";
 import {
   RUNNER_BEST_SCORE_KEY,
   CharacterRunner,
@@ -270,6 +271,49 @@ describe("CharacterRunner component", () => {
       "playing"
     );
     expect(rafQueue.length).toBeGreaterThan(0);
+  });
+
+  it("places Jump left and Duck right and reveals Play Again after a 1.6s gameover cooldown", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance", "Date"] });
+    render(<CharacterRunner />);
+
+    const jumpBtn = screen.getByTestId("runner-jump-btn");
+    const duckBtn = screen.getByTestId("runner-duck-btn");
+    expect(jumpBtn.parentElement?.className).toContain("justify-between");
+    expect(jumpBtn.compareDocumentPosition(duckBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    fireEvent.click(jumpBtn);
+    const slot = screen.getByTestId("character-runner-slot");
+    expect(slot).toHaveAttribute("data-status", "playing");
+
+    // Advance real physics ticks via queued rAF until the runner collides with an obstacle
+    let nowMs = 16;
+    for (let frame = 0; frame < 450 && slot.getAttribute("data-status") === "playing"; frame += 1) {
+      const nextFrame = rafQueue.shift();
+      if (!nextFrame) break;
+      act(() => {
+        nextFrame.cb(nowMs);
+      });
+      nowMs += 20;
+    }
+
+    expect(slot).toHaveAttribute("data-status", "gameover");
+    expect(screen.queryByTestId("runner-play-again-btn")).not.toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(1650);
+    });
+    expect(screen.getByTestId("runner-play-again-btn")).toBeInTheDocument();
+
+    vi.useRealTimers();
+  });
+
+  it("renders IntroCurtain kinetic lockup and dismisses on Skip click", () => {
+    render(<IntroCurtain ownerName="Sriram R" />);
+    const curtain = screen.getByTestId("gsap-intro-curtain");
+    expect(curtain).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /skip/i }));
+    expect(screen.queryByTestId("gsap-intro-curtain")).not.toBeInTheDocument();
   });
 });
 

@@ -112,6 +112,7 @@ export default function Footer({
 
     let morphTimer = null;
     const triggerTouchdown = () => {
+      window.dispatchEvent(new CustomEvent("portfolio:footer-hide-stage"));
       setPadPhase((prev) => {
         if (prev === "air") {
           playLandingImpact();

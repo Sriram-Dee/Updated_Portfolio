@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, CodeXml } from "lucide-react";
 import HeroCharacterSlot from "@/descent/HeroCharacterSlot";
 import { isIntroCurtainActive } from "@/components/portfolio/IntroCurtain";
+import { buildVectorWordmarkLayout } from "@/components/portfolio/vectorWordmark";
 import { PhoneOnCable } from "@/interactions/PhoneOnCable";
 import { playTick } from "@/interactions/soundEngine";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -32,8 +33,15 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
 
   const name = resolvedProfile?.name || "Sriram R";
   const parts = name.trim().split(/\s+/);
-  const displayWord = parts[0] || "SRIRAM";
-  const trailingWord = parts.slice(1).join(" ");
+  const displayWord = (parts[0] || "SRIRAM").toUpperCase();
+  const trailingWord = parts.slice(1).join(" ").toUpperCase();
+  const heroWordLayout = useMemo(
+    () => buildVectorWordmarkLayout(displayWord, 12),
+    [displayWord]
+  );
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   const title = resolvedProfile?.title || "Software Developer & AI Engineer";
   const rawTagline =
     typeof resolvedProfile?.tagline === "string"
@@ -59,13 +67,12 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
     setHeroImgFailed(false);
   }, [resolvedProfile?.avatar]);
 
-  // Cinematic GSAP showreel reveal + center-out ambient breath (dynamically imported to preserve initial JS budget)
+  // Cinematic GSAP DrawSVG stroke-to-fill choreography on Hero vector name
+  // Synchronized cleanly with IntroCurtain exit via portfolio:intro-done
   useEffect(() => {
     const root = headingRef.current;
     if (!root || typeof window === "undefined") return undefined;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      return undefined;
-    }
+    if (prefersReducedMotion) return undefined;
 
     let cancelled = false;
     let ctx = null;
@@ -76,44 +83,107 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
     };
     window.addEventListener("portfolio:intro-done", handleIntroDone);
 
-    import("gsap")
-      .then(({ default: gsap }) => {
+    const fillFallbackTimer = window.setTimeout(() => {
+      if (cancelled || !headingRef.current) return;
+      headingRef.current.querySelectorAll('[data-hero-fill="glyph"]').forEach((node) => {
+        if (node.style.opacity === "0") node.style.opacity = "1";
+      });
+    }, 2600);
+
+    Promise.all([import("gsap"), import("gsap/DrawSVGPlugin")])
+      .then(([{ default: gsap }, { DrawSVGPlugin }]) => {
         if (cancelled || !headingRef.current) return;
-        const chars = headingRef.current.querySelectorAll('[data-hero-char="true"]');
-        if (!chars.length) return;
+        gsap.registerPlugin(DrawSVGPlugin);
+
+        const outlineStrokes = headingRef.current.querySelectorAll('[data-hero-draw="glyph"]');
+        const wingLines = headingRef.current.querySelectorAll('[data-hero-draw="wing"]');
+        const pulseStrokes = headingRef.current.querySelectorAll('[data-hero-draw="pulse"]');
+        const fillPaths = headingRef.current.querySelectorAll('[data-hero-fill="glyph"]');
+        const badgeNodes = headingRef.current.querySelectorAll('[data-hero-badge="true"]');
+
+        if (!outlineStrokes.length) return;
 
         ctx = gsap.context(() => {
           const pausedAtMount = isIntroCurtainActive();
           const tl = gsap.timeline({
             paused: pausedAtMount,
-            delay: pausedAtMount ? 0.08 : 0.06,
+            delay: pausedAtMount ? 0.05 : 0.08,
           });
 
-          tl.fromTo(
-            chars,
-            {
-              yPercent: 112,
-              rotateX: -48,
-              skewY: 7,
-              scale: 1.18,
-              transformOrigin: "50% 80% -40px",
-            },
-            {
-              yPercent: 0,
-              rotateX: 0,
-              skewY: 0,
-              scale: 1,
-              duration: 0.92,
-              stagger: { each: 0.055, from: "center" },
-              ease: "expo.out",
-            }
-          ).to(chars, {
-            y: -7,
-            scale: 1.02,
-            duration: 2.3,
-            stagger: { each: 0.14, from: "center", repeat: -1, yoyo: true },
-            ease: "sine.inOut",
-          });
+          // Ensure initial pre-draw state cleanly before reveal starts
+          gsap.set([...outlineStrokes, ...wingLines], { drawSVG: "0%" });
+          gsap.set(pulseStrokes, { drawSVG: "0% 18%", opacity: 0 });
+          gsap.set(fillPaths, { opacity: 0 });
+          gsap.set(badgeNodes, { opacity: 0, scale: 0.7 });
+
+          // Act I: DrawSVG laser traces architectural wings and block glyph outlines center-out
+          tl.to(wingLines, {
+            drawSVG: "100%",
+            duration: 0.72,
+            stagger: 0.08,
+            ease: "power2.inOut",
+          })
+            .to(
+              outlineStrokes,
+              {
+                drawSVG: "100%",
+                duration: 1.05,
+                stagger: { each: 0.08, from: "center" },
+                ease: "power2.inOut",
+              },
+              0.08
+            )
+            // Act II: Heavy architectural display fill sweeps into traced outlines
+            .to(
+              fillPaths,
+              {
+                opacity: 1,
+                duration: 0.48,
+                stagger: { each: 0.055, from: "center" },
+                ease: "power2.out",
+              },
+              0.78
+            )
+            .to(
+              outlineStrokes,
+              {
+                opacity: 0.34,
+                duration: 0.5,
+                ease: "power1.out",
+              },
+              1.05
+            )
+            .to(
+              badgeNodes,
+              {
+                opacity: 0.88,
+                scale: 1,
+                duration: 0.4,
+                ease: "back.out(1.7)",
+              },
+              1.02
+            )
+            // Act III: Dramatic DrawSVG laser sheen sweep that glides cleanly across the rim and settles
+            .to(
+              pulseStrokes,
+              {
+                opacity: 0.95,
+                duration: 0.28,
+                ease: "sine.inOut",
+              },
+              1.18
+            )
+            .fromTo(
+              pulseStrokes,
+              { drawSVG: "0% 18%" },
+              {
+                drawSVG: "100% 100%",
+                duration: 1.15,
+                stagger: { each: 0.1, from: "center" },
+                ease: "power2.inOut",
+              },
+              1.18
+            );
 
           triggerReveal = () => {
             if (tl.paused()) tl.play(0);
@@ -123,14 +193,21 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
           }
         }, headingRef);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled && headingRef.current) {
+          headingRef.current.querySelectorAll('[data-hero-fill="glyph"]').forEach((node) => {
+            node.style.opacity = "1";
+          });
+        }
+      });
 
     return () => {
       cancelled = true;
+      window.clearTimeout(fillFallbackTimer);
       window.removeEventListener("portfolio:intro-done", handleIntroDone);
       ctx?.revert?.();
     };
-  }, [displayWord, trailingWord]);
+  }, [displayWord, prefersReducedMotion, trailingWord]);
 
   const handleMouseMove = (event) => {
     if (
@@ -233,36 +310,99 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
             ref={headingRef}
             id={headingId}
             aria-label={name}
-            className="font-display text-center uppercase whitespace-nowrap leading-[0.8] tracking-[-0.058em]"
+            className="font-display relative flex w-full items-center justify-center uppercase"
             style={{
-              fontSize: "clamp(4.8rem, min(22.5vw, 29vh), 18.5rem)",
               color: isLight ? "#0F172A" : "var(--color-text-primary)",
-              textShadow: isLight
-                ? "0 20px 60px rgba(15, 23, 42, 0.1)"
-                : "0 20px 70px rgba(34, 211, 238, 0.16)",
-              perspective: "1000px",
+              filter: isLight
+                ? "drop-shadow(0 20px 44px rgba(15, 23, 42, 0.12))"
+                : "drop-shadow(0 20px 60px rgba(34, 211, 238, 0.18))",
             }}
           >
-            {Array.from(displayWord).map((char, idx) => (
-              <span
-                key={`${char}-${idx}`}
-                data-hero-char="true"
-                aria-hidden="true"
-                className="inline-block will-change-transform"
-              >
-                {char}
-              </span>
-            ))}
-            {trailingWord ? (
-              <span
-                data-hero-char="true"
-                aria-hidden="true"
-                className="ml-1.5 inline-block align-top text-[0.2em] tracking-normal opacity-80"
-              >
-                {" "}
-                {trailingWord}
-              </span>
-            ) : null}
+            <span className="sr-only">{name}</span>
+            <svg
+              aria-hidden="true"
+              viewBox={`-26 -20 ${heroWordLayout.width + (trailingWord ? 64 : 52)} ${heroWordLayout.height + 44}`}
+              className="block h-auto w-[92vw] sm:w-[86vw] md:w-[min(80vw,1040px)] max-h-[28vh] overflow-visible"
+            >
+              <defs>
+                <linearGradient id="hero-draw-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="var(--color-accent)" />
+                  <stop offset="50%" stopColor="var(--color-accent-secondary, var(--color-accent))" />
+                  <stop offset="100%" stopColor="var(--color-accent)" />
+                </linearGradient>
+              </defs>
+
+              {/* Architectural hairline baseline + framing ticks traced with DrawSVG */}
+              <g fill="none" stroke="url(#hero-draw-grad)" strokeLinecap="round" opacity="0.55">
+                <path
+                  data-hero-draw="wing"
+                  d={`M -18 134 L ${Math.round(heroWordLayout.width * 0.28)} 134`}
+                  strokeWidth="2"
+                />
+                <path
+                  data-hero-draw="wing"
+                  d={`M ${heroWordLayout.width + 18} 134 L ${Math.round(heroWordLayout.width * 0.72)} 134`}
+                  strokeWidth="2"
+                />
+                <path
+                  data-hero-draw="wing"
+                  d="M -18 14 L -18 -10 L 8 -10"
+                  strokeWidth="1.8"
+                />
+              </g>
+
+              {heroWordLayout.letters.map((glyph) => (
+                <g key={glyph.key} transform={`translate(${glyph.x}, 0)`}>
+                  <path
+                    data-hero-fill="glyph"
+                    d={glyph.fillD}
+                    fill={isLight ? "#0F172A" : "var(--color-text-primary)"}
+                    fillRule="evenodd"
+                    style={{ opacity: prefersReducedMotion ? 1 : 0 }}
+                  />
+                  {glyph.strokes.map((dStr, sIdx) => (
+                    <path
+                      key={`outline-${sIdx}`}
+                      data-hero-draw="glyph"
+                      d={dStr}
+                      fill="none"
+                      stroke="url(#hero-draw-grad)"
+                      strokeWidth="2.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  ))}
+                  {glyph.strokes.map((dStr, sIdx) => (
+                    <path
+                      key={`pulse-${sIdx}`}
+                      data-hero-draw="pulse"
+                      d={dStr}
+                      fill="none"
+                      stroke="var(--color-accent)"
+                      strokeWidth="3.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      style={{ opacity: 0 }}
+                    />
+                  ))}
+                </g>
+              ))}
+
+              {trailingWord ? (
+                <text
+                  data-hero-badge="true"
+                  x={heroWordLayout.width + 12}
+                  y="24"
+                  fill={isLight ? "#0F172A" : "var(--color-text-primary)"}
+                  fontSize="28"
+                  fontWeight="900"
+                  letterSpacing="2"
+                  style={{ opacity: prefersReducedMotion ? 0.85 : 0 }}
+                >
+                  {trailingWord}
+                </text>
+              ) : null}
+            </svg>
           </h1>
         </div>
 

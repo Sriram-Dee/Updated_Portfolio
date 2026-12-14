@@ -27,7 +27,7 @@ portfolio_v3/
 ├── client/
 │   ├── public/images/character/  # RGBA WebP descent poses, idle & CharacterRunner frames
 │   ├── src/
-│   │   ├── app/            # PortfolioContext (SWR), PortfolioShell, router
+│   │   ├── app/            # PortfolioContext (SWR), PortfolioShell (ScrollSmoother), router
 │   │   ├── components/     # Navbar, IntroCurtain, ProtectedRoute & shared UI
 │   │   ├── descent/        # DescentStage, HeroCharacterSlot, StackLayer
 │   │   ├── interactions/   # PhoneOnCable, CharacterRunner, MagneticCursor, soundEngine

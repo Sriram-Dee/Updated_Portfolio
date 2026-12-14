@@ -8,15 +8,15 @@
 
 ## 1. Automated Verification Results
 
-All checks below ran after the final application code edit (`IntroCurtain`, `Hero`, `PortfolioShell`, `App`, `useDescentChoreography`, and `CharacterRunner`).
+All checks below ran after the final application code edit (`Hero`, `Contact`, `Footer`, `Admin`, `PortfolioShell` GSAP `ScrollSmoother`, `DescentStage`, and `useDescentChoreography`).
 
 | Check | Command | Outcome | Observed Result |
 | --- | --- | --- | --- |
 | **ESLint** | `npm run lint` | PASS | `0` errors, `0` warnings (`client/`) |
 | **Server Unit & Security Tests** | `npm run test:server` | PASS | **6/6 suites, 53/53 tests passed** (`schema`, `migration`, `auth`, `portfolioApi`, `contactUploadSecurity`, `smoke`) |
-| **Client Unit & Component Tests** | `npm run test:client` | PASS | **13/13 files, 182/182 tests passed** (`theme`, `themeProvider`, `sectionHelpers`, `interactions`, `portfolioContext`, `portfolioShell`, `appRouter`, `descent`, `sectionsBatchA`, `sectionsBatchB`, `adminPanel`, `wave4HeroExperience`, `smoke`) |
+| **Client Unit & Component Tests** | `npm run test:client` | PASS | **13/13 files, 183/183 tests passed** (`theme`, `themeProvider`, `sectionHelpers`, `interactions`, `portfolioContext`, `portfolioShell`, `appRouter`, `descent`, `sectionsBatchA`, `sectionsBatchB`, `adminPanel`, `wave4HeroExperience`, `smoke`) |
 | **Production Build** | `npm run build` | PASS | Built `../frontend` cleanly (`vite build`) |
-| **Bundle Budget** | `npm run check:bundle` | PASS | Initial `/` JS: `396.68 KB` raw / **`127.27 KB` gzip** (`< 200.00 KB` budget; `DrawSVGPlugin` lazy-loaded in `2.02 KB` gzip chunk) |
+| **Bundle Budget** | `npm run check:bundle` | PASS | Initial `/` JS: `399.75 KB` raw / **`128.09 KB` gzip** (`< 200.00 KB` budget; `DrawSVGPlugin` `2.02 KB` gzip and `ScrollSmoother` `5.37 KB` gzip lazy-loaded) |
 | **E2E, Responsive & Axe-Core** | `npm run test:e2e` | PASS | **8/8 Playwright tests passed** across `360px`, `390px`, `768px`, `1024px`, `1440px` (`0` overflow, `0` console errors, `>= 44x44px` touch targets, `/projects/:id` Escape scroll/focus restore, `/projects` tag filtering, theme persistence, and **0 critical `axe-core` violations** across `/`, `/projects`, `/projects/:id` in light & dark modes) |
 | **Mobile Lighthouse (`/`)** | `node scratch/run-lighthouse.mjs` (gzip local host + local `server/data.json`) | NOTE | **Accessibility: `96`**, **Best Practices: `100`**, **`CLS`: `0.0109`**, **`FCP`: `841ms`**, **`LCP`: `2791ms`**, **`TBT`: `976ms`**, **Performance: `74`** (post-E2E throttled run; `89` on standalone pre-streak run with `TBT: 349ms`; `SEO: 58` expected while `noindex, nofollow` preview guard is active) |
 | **Dependency Audit** | `npm audit --audit-level=high` | PASS | Root: `0` high/critical (`18` moderate dev-only `jest`/`glob` chain); `client/`: `0` vulnerabilities; `server/`: `0` vulnerabilities |

@@ -420,7 +420,7 @@ export function CharacterRunner({
                 syncHud();
                 onExit();
               }}
-              aria-label="Return character to Launchpad idle pose"
+              aria-label="Return character to standing idle pose"
               className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border transition-colors"
               style={{
                 backgroundColor: "var(--color-secondary)",
@@ -470,7 +470,7 @@ export function CharacterRunner({
               {hud.reducedMotion
                 ? "Reduced motion enabled — steady paced run speed."
                 : hud.status === "gameover" && !playAgainReady
-                  ? "Touchdown recorded · Preparing launchpad..."
+                  ? "Touchdown recorded · Preparing sprint track..."
                   : "Tap track, press Space / ↑ to jump, ↓ to duck under BUG drones."}
             </p>
             {hud.status === "gameover" && playAgainReady && (
@@ -522,7 +522,7 @@ export function CharacterRunner({
           className="hidden sm:inline font-mono text-[11px]"
           style={{ color: "var(--color-text-muted)" }}
         >
-          {hud.status === "playing" ? "Running · Speed scaling active" : "Ready on Launchpad"}
+          {hud.status === "playing" ? "Running · Speed scaling active" : "Ready on Sprint Track"}
         </span>
 
         <button

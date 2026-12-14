@@ -264,22 +264,13 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
         </svg>
       </div>
 
-      {/* Minimal Editorial Telemetry Header Row */}
-      <div data-hero-ui="true" className="container relative z-30 flex items-center justify-between pt-2">
+      {/* Minimal Top-Right Location Stamp */}
+      <div
+        data-hero-ui="true"
+        className="container relative z-30 hidden sm:flex items-center justify-end pt-2"
+      >
         <span
-          className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.22em]"
-          style={{ color: "var(--color-text-secondary)" }}
-        >
-          <span
-            aria-hidden="true"
-            className="inline-block h-2 w-2 rounded-full animate-pulse"
-            style={{ backgroundColor: "var(--color-accent)" }}
-          />
-          Available for impactful builds
-        </span>
-
-        <span
-          className="hidden sm:inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em]"
+          className="font-mono text-[10px] uppercase tracking-[0.22em]"
           style={{ color: "var(--color-text-muted)" }}
         >
           {resolvedProfile?.location || "India · Remote"}
@@ -293,7 +284,7 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
           data-hero-name-anchor="true"
           className="pointer-events-none absolute inset-x-0 top-[40%] z-10 -translate-y-1/2 select-none"
         >
-          <div data-parallax-depth="0.45" className="flex w-full items-center justify-center overflow-hidden px-1 py-6">
+          <div data-parallax-depth="0.45" className="flex w-full items-center justify-center overflow-hidden px-4 sm:px-8 py-6">
             <div
               className="relative flex w-full flex-col items-center justify-center"
               style={{
@@ -337,7 +328,7 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
                 aria-label={name}
                 className="font-display relative z-10 text-center uppercase whitespace-nowrap leading-[0.8] tracking-[-0.036em]"
                 style={{
-                  fontSize: "clamp(5.4rem, min(23.2vw, 37vh), 21.5rem)",
+                  fontSize: "clamp(3.5rem, min(18.8vw, 35vh), 17rem)",
                   color: isLight ? "#0F172A" : "var(--color-text-primary)",
                   textShadow: isLight
                     ? "0 20px 60px rgba(15, 23, 42, 0.1)"
@@ -414,7 +405,7 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
       >
         <div className="max-w-lg">
           <div
-            className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.18em]"
+            className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.18em]"
             style={{ color: "var(--color-accent)" }}
           >
             <CodeXml size={13} aria-hidden="true" />

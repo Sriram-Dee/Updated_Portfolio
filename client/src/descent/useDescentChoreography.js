@@ -289,13 +289,17 @@ export function useDescentChoreography({
 
       // Measure actual chair center vs viewport 52vh so vault starts directly AT the chair!
       const heroRefs = resolveHeroRefs(rootRef.current);
+      const heroContainerEl = document.getElementById("hero");
       let heroSeatOffsetY = isDesktop ? 58 : 34;
       let heroSeatScale = isDesktop ? 1.38 : 1.04;
       if (heroRefs.chairEl && stageEl?.offsetWidth) {
+        const heroTop = heroContainerEl
+          ? heroContainerEl.getBoundingClientRect().top
+          : 0;
         const chairRect = heroRefs.chairEl.getBoundingClientRect();
         if (chairRect.height > 0) {
           heroSeatOffsetY =
-            chairRect.top + chairRect.height * 0.48 - vh * 0.52;
+            chairRect.top - heroTop + chairRect.height * 0.48 - vh * 0.52;
           heroSeatScale = Number(
             Math.max(0.85, Math.min(1.65, chairRect.width / stageEl.offsetWidth)).toFixed(2)
           );
@@ -331,7 +335,7 @@ export function useDescentChoreography({
               end: isDesktop ? "+=34%" : "bottom 66%",
               pin: isDesktop,
               pinSpacing: false,
-              scrub: 0.38,
+              scrub: 0.18,
               onEnter: () => setWillChange(stageEl, true),
               onEnterBack: () => setWillChange(stageEl, true),
               onLeave: () => setWillChange(stageEl, false),
@@ -401,9 +405,9 @@ export function useDescentChoreography({
         const pEl = fEl?.querySelector('[data-footer-landing-pad="true"]');
         const curVh = window.innerHeight || vh;
         const rect = pEl?.getBoundingClientRect();
-        if (rect && rect.height > 0) return rect.top <= curVh * 0.74;
+        if (rect && rect.height > 0) return rect.top <= curVh * 0.46;
         const fRect = fEl?.getBoundingClientRect();
-        return Boolean(fRect && fRect.height > 0 && fRect.top <= curVh * 0.55);
+        return Boolean(fRect && fRect.height > 0 && fRect.top <= curVh * 0.36);
       };
 
       const onFooterLock = () => {
@@ -441,7 +445,7 @@ export function useDescentChoreography({
             start: isDesktop ? "top 63%" : "top 65%",
             endTrigger: lastBodyEl,
             end: "bottom 78%",
-            scrub: 0.38,
+            scrub: 0.18,
             invalidateOnRefresh: true,
             onEnter: () => setWillChange(stageEl, true),
             onEnterBack: () => setWillChange(stageEl, true),
@@ -662,7 +666,7 @@ export function useDescentChoreography({
         }
       }
 
-      // Frame-synchronized final dive (`fall4`) straight into `[data-footer-landing-pad="true"]`
+      // Frame-synchronized final dive (`fall4`) straight into & cleanly back out of `[data-footer-landing-pad="true"]`
       const footerEl = document.getElementById("footer");
       if (footerEl && stageEl) {
         let handedOff = false;
@@ -673,9 +677,13 @@ export function useDescentChoreography({
         ScrollTrigger.create({
           trigger: footerEl,
           start: "top 78%",
-          end: "top 38%",
-          scrub: true,
+          end: "top 34%",
+          scrub: 0.18,
           onEnter: () => setWillChange(stageEl, true),
+          onEnterBack: () => {
+            footerLocked = false;
+            setWillChange(stageEl, true);
+          },
           onLeave: () => {
             footerLocked = true;
             stageEl.style.opacity = "0";
@@ -690,6 +698,12 @@ export function useDescentChoreography({
             footerLocked = false;
             stageEl.style.opacity = "1";
             showOnlyPose(poseRefs, "fall4");
+            gsap.set(stageEl, {
+              x: lastBodyWaypoint.x,
+              y: lastBodyWaypoint.y,
+              scale: descentScale,
+              rotation: 0,
+            });
             dispatchPadEvent("portfolio:footer-air");
           },
           onUpdate: (self) => {
@@ -697,29 +711,42 @@ export function useDescentChoreography({
             const curVh = window.innerHeight || vh;
             const curVw = window.innerWidth || vw;
             const padRect = padEl?.getBoundingClientRect();
-            const padReady = padRect
-              ? padRect.top <= curVh * 0.72
-              : self.progress >= 0.72;
+            const handoffAt = 0.78;
+            const fadeStart = 0.66;
+            const p = self.progress;
 
-            if (!padReady && !footerLocked) {
-              if (handedOff) {
+            if (p < handoffAt) {
+              footerLocked = false;
+              if (handedOff && p < 0.72) {
                 handedOff = false;
                 dispatchPadEvent("portfolio:footer-air");
               }
-              stageEl.style.opacity = "1";
+
+              const stageAlpha =
+                p <= fadeStart
+                  ? 1
+                  : Math.max(0, 1 - (p - fadeStart) / (handoffAt - fadeStart));
+              stageEl.style.opacity = stageAlpha.toFixed(3);
               showOnlyPose(poseRefs, "fall4");
 
-              if (padRect) {
-                const targetX = padRect.left + padRect.width / 2 - curVw / 2;
-                const targetY = padRect.top + padRect.height * 0.42 - curVh * 0.52;
-                const easeP = Math.min(1, self.progress / 0.74);
+              const rawT = Math.min(1, p / handoffAt);
+              const easeP = rawT * rawT * (3 - 2 * rawT);
+
+              if (padRect && padRect.height > 0) {
+                const rawTargetX = padRect.left + padRect.width / 2 - curVw / 2;
+                const rawTargetY = padRect.top + padRect.height * 0.42 - curVh * 0.52;
+                const targetX = Math.max(-safeEdgeX, Math.min(safeEdgeX, rawTargetX));
+                const targetY = Math.max(
+                  -curVh * 0.36,
+                  Math.min(curVh * 0.36, rawTargetY)
+                );
                 const curX = gsap.utils.interpolate(lastBodyWaypoint.x, targetX, easeP);
                 const curY = gsap.utils.interpolate(lastBodyWaypoint.y, targetY, easeP);
                 gsap.set(stageEl, {
                   x: curX,
                   y: curY,
                   scale: Number((descentScale - easeP * 0.06).toFixed(2)),
-                  rotation: 0,
+                  rotation: Number(((1 - easeP) * 4).toFixed(2)),
                 });
               }
             } else {

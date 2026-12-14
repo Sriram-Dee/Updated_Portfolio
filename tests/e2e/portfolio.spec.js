@@ -286,7 +286,11 @@ test.describe("Portfolio V3 E2E, Responsive & Accessibility", () => {
 
     const cardBtn = page.getByRole("button", { name: /draco fitness/i }).first();
     await cardBtn.scrollIntoViewIfNeeded();
-    const scrollBefore = await page.evaluate(() => window.scrollY);
+    const getEffectiveScrollY = () => {
+      const wrapper = document.getElementById("smooth-wrapper");
+      return window.scrollY + (wrapper ? wrapper.scrollTop : 0);
+    };
+    const scrollBefore = await page.evaluate(getEffectiveScrollY);
     await cardBtn.click();
 
     await expect(page).toHaveURL(/\/projects\/draco-fitness$/);
@@ -297,7 +301,7 @@ test.describe("Portfolio V3 E2E, Responsive & Accessibility", () => {
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(/\/$/);
     await expect(dialog).toBeHidden();
-    const scrollAfter = await page.evaluate(() => window.scrollY);
+    const scrollAfter = await page.evaluate(getEffectiveScrollY);
     expect(Math.abs(scrollAfter - scrollBefore)).toBeLessThan(80);
 
     // Navigate to /projects and filter by WebSockets

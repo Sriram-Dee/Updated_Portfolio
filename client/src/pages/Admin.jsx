@@ -29,9 +29,11 @@ import {
 } from "lucide-react";
 
 import { Badge, Button } from "@/components/ui";
+import { PORTFOLIO_CACHE_KEY } from "@/app/PortfolioContext";
 import { DEFAULT_THEME_V3, THEME_PRESETS } from "@/theme/presets";
-import { evaluatePaletteContrast } from "@/theme/contrast";
+import { evaluatePaletteContrast, normalizeHex } from "@/theme/contrast";
 import { computeThemeTokens } from "@/theme/tokens";
+import { useTheme } from "@/theme/ThemeProvider";
 import { cn, generateId } from "@/utils/helpers";
 
 const NAV_ITEMS = [
@@ -428,12 +430,55 @@ function EntryCard({
   );
 }
 
-function normalizeThemeV3(rawThemeV3) {
+function normalizeThemeV3(rawThemeV3, legacyTheme) {
+  if (
+    rawThemeV3 &&
+    typeof rawThemeV3 === "object" &&
+    (rawThemeV3.light || rawThemeV3.dark || typeof rawThemeV3.preset === "string")
+  ) {
+    return {
+      preset: rawThemeV3?.preset || DEFAULT_THEME_V3.preset,
+      light: { ...DEFAULT_THEME_V3.light, ...(rawThemeV3?.light || {}) },
+      dark: { ...DEFAULT_THEME_V3.dark, ...(rawThemeV3?.dark || {}) },
+    };
+  }
+
+  if (legacyTheme && typeof legacyTheme === "object") {
+    return {
+      preset: "custom",
+      light: { ...DEFAULT_THEME_V3.light },
+      dark: {
+        main: normalizeHex(legacyTheme.primary, DEFAULT_THEME_V3.dark.main),
+        secondary: normalizeHex(
+          legacyTheme.secondary,
+          DEFAULT_THEME_V3.dark.secondary,
+        ),
+        accent: normalizeHex(legacyTheme.accent, DEFAULT_THEME_V3.dark.accent),
+        accentSecondary: normalizeHex(
+          legacyTheme["accent-secondary"],
+          DEFAULT_THEME_V3.dark.accentSecondary,
+        ),
+        accentTertiary: normalizeHex(
+          legacyTheme["accent-tertiary"],
+          DEFAULT_THEME_V3.dark.accentTertiary,
+        ),
+      },
+    };
+  }
+
   return {
-    preset: rawThemeV3?.preset || DEFAULT_THEME_V3.preset,
-    light: { ...DEFAULT_THEME_V3.light, ...(rawThemeV3?.light || {}) },
-    dark: { ...DEFAULT_THEME_V3.dark, ...(rawThemeV3?.dark || {}) },
+    preset: DEFAULT_THEME_V3.preset,
+    light: { ...DEFAULT_THEME_V3.light },
+    dark: { ...DEFAULT_THEME_V3.dark },
   };
+}
+
+function useOptionalTheme() {
+  try {
+    return useTheme();
+  } catch {
+    return null;
+  }
 }
 
 function ThemeModePreviewCard({ mode, palette }) {
@@ -498,8 +543,11 @@ const COLOR_ROLES = [
   { key: "accentTertiary", label: "Accent Tertiary (Optional)" },
 ];
 
-const ThemeTab = ({ data, onChange }) => {
-  const themeV3 = useMemo(() => normalizeThemeV3(data), [data]);
+const ThemeTab = ({ data, legacyTheme, onChange }) => {
+  const themeV3 = useMemo(
+    () => normalizeThemeV3(data, legacyTheme),
+    [data, legacyTheme],
+  );
 
   const lightContrast = useMemo(
     () => evaluatePaletteContrast(themeV3.light, "light"),
@@ -1701,6 +1749,8 @@ const SettingsTab = ({ data, onChange }) => {
 };
 
 const Admin = () => {
+  const themeContext = useOptionalTheme();
+  const applyThemeV3 = themeContext?.applyThemeV3;
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -1731,6 +1781,12 @@ const Admin = () => {
         });
         if (active) {
           setData(response.data);
+          if (applyThemeV3 && (response.data?.themeV3 || response.data?.theme)) {
+            applyThemeV3(
+              response.data?.themeV3 ?? null,
+              response.data?.theme ?? null,
+            );
+          }
         }
       } catch (error) {
         if (error.response?.status === 401) {
@@ -1749,7 +1805,7 @@ const Admin = () => {
     return () => {
       active = false;
     };
-  }, [handleLogout]);
+  }, [handleLogout, applyThemeV3]);
 
   useEffect(() => {
     const uploadsMap = pendingUploads.current;
@@ -1800,10 +1856,37 @@ const Admin = () => {
     setSaving(true);
     try {
       const processedData = await processUploads(data);
+      if (processedData?.themeV3?.dark) {
+        const dark = processedData.themeV3.dark;
+        const darkTokens = computeThemeTokens(dark, "dark");
+        processedData.theme = {
+          ...(processedData.theme || {}),
+          primary: darkTokens["--color-main"],
+          secondary: darkTokens["--color-secondary"],
+          accent: darkTokens["--color-accent"],
+          "accent-secondary": darkTokens["--color-accent-secondary"],
+          "accent-tertiary": darkTokens["--color-accent-tertiary"],
+          "text-primary": darkTokens["--color-text-primary"],
+          "text-secondary": darkTokens["--color-text-secondary"],
+        };
+      }
       await axios.post("/api/portfolio", processedData, {
         withCredentials: true,
       });
 
+      if (applyThemeV3 && (processedData?.themeV3 || processedData?.theme)) {
+        applyThemeV3(
+          processedData?.themeV3 ?? null,
+          processedData?.theme ?? null,
+        );
+      }
+      try {
+        if (typeof window !== "undefined" && window.localStorage) {
+          window.localStorage.removeItem(PORTFOLIO_CACHE_KEY);
+        }
+      } catch {
+        // Ignore storage errors
+      }
       setData(processedData);
       pendingUploads.current.clear();
       setIsDirty(false);
@@ -1868,6 +1951,7 @@ const Admin = () => {
         return (
           <ThemeTab
             data={data?.themeV3}
+            legacyTheme={data?.theme}
             onChange={(v) => updateData("themeV3", v)}
           />
         );

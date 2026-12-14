@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import Login from "../pages/Login";
 import Admin from "../pages/Admin";
+import { PORTFOLIO_CACHE_KEY } from "../app/PortfolioContext";
+import { ThemeProvider } from "../theme/ThemeProvider";
 import { DEFAULT_THEME_V3, THEME_PRESETS } from "../theme/presets";
 
 vi.mock("axios", () => ({
@@ -433,6 +435,62 @@ describe("DM-05 & QA-04: Login & Admin Panel V3", () => {
       const warningAlert = await screen.findByRole("alert");
       expect(warningAlert).toHaveTextContent(/accent \/ main/i);
       expect(warningAlert).toHaveTextContent(/4\.5:1/i);
+    });
+
+    it("falls back to legacy theme colors when themeV3 is absent and syncs CSS tokens & portfolio cache on save", async () => {
+      const user = userEvent.setup();
+      localStorage.setItem(
+        PORTFOLIO_CACHE_KEY,
+        JSON.stringify({ data: { stale: true }, cachedAt: Date.now() }),
+      );
+      axios.get.mockResolvedValue({
+        data: makePortfolioFixture({
+          themeV3: undefined,
+          theme: {
+            primary: "#030712",
+            secondary: "#0f172a",
+            accent: "#8b5cf6",
+            "accent-secondary": "#2dd4bf",
+            "accent-tertiary": "#f472b6",
+          },
+        }),
+      });
+      axios.post.mockResolvedValueOnce({ data: { success: true } });
+
+      render(
+        <ThemeProvider initialMode="dark">
+          <MemoryRouter initialEntries={["/admin"]}>
+            <Routes>
+              <Route path="/admin" element={<Admin />} />
+            </Routes>
+          </MemoryRouter>
+        </ThemeProvider>,
+      );
+
+      await screen.findByDisplayValue("Sriram");
+      await user.click(screen.getByRole("button", { name: /^theme$/i }));
+
+      expect(screen.getByLabelText(/dark accent hex/i)).toHaveValue("#8B5CF6");
+
+      await user.click(screen.getByRole("button", { name: /midnight cyan/i }));
+      const saveBtn = screen.getAllByRole("button", { name: /save changes/i })[0];
+      await user.click(saveBtn);
+
+      await waitFor(() => {
+        expect(axios.post).toHaveBeenCalledWith(
+          "/api/portfolio",
+          expect.objectContaining({
+            themeV3: expect.objectContaining({ preset: "midnight-cyan" }),
+            theme: expect.objectContaining({ accent: "#22D3EE" }),
+          }),
+          expect.objectContaining({ withCredentials: true }),
+        );
+      });
+
+      expect(
+        document.documentElement.style.getPropertyValue("--color-accent"),
+      ).toBe("#22D3EE");
+      expect(localStorage.getItem(PORTFOLIO_CACHE_KEY)).toBeNull();
     });
   });
 

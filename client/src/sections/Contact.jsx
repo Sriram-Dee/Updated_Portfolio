@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpRight, Mail, MapPin, Phone, Rocket, Send } from "lucide-react";
+import { ArrowUpRight, Briefcase, Mail, MapPin, Phone, Send } from "lucide-react";
 import { sanitizeExternalUrl, sanitizeTelHref } from "./shared/urlUtils";
 import { playChime, playTick } from "@/interactions/soundEngine";
 
@@ -107,8 +107,8 @@ export default function Contact({
               color: "var(--color-accent)",
             }}
           >
-            <Rocket size={13} aria-hidden="true" />
-            Launchpad · Touchdown Zone
+            <Briefcase size={13} aria-hidden="true" />
+            Hiring · Full-Time Roles &amp; Collaborations
           </span>
           <h2
             id={headingId}
@@ -117,6 +117,13 @@ export default function Contact({
           >
             Get in touch
           </h2>
+          <p
+            className="text-sm sm:text-base leading-relaxed"
+            style={{ color: "var(--color-text-secondary)" }}
+          >
+            Actively seeking full-time Software &amp; Fullstack Engineer roles alongside
+            team opportunities and product collaborations.
+          </p>
         </div>
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
@@ -196,7 +203,7 @@ export default function Contact({
                 onChange={(e) =>
                   setFormState((prev) => ({ ...prev, message: e.target.value }))
                 }
-                placeholder="Tell me about your product, idea, or role..."
+                placeholder="Share details about a full-time role, interview opportunity, or project..."
                 className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none transition-colors"
                 style={{
                   backgroundColor: "var(--color-main)",
@@ -345,7 +352,7 @@ export default function Contact({
                 className="font-mono text-[11px] uppercase tracking-[0.2em]"
                 style={{ color: "var(--color-accent)" }}
               >
-                Final Drop Ahead · Superhero Landing on Launchpad ↓
+                Final Drop Ahead · Superhero Landing &amp; Sprint Track ↓
               </span>
             </div>
           </div>

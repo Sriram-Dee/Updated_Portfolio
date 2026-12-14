@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Navbar from "@/components/portfolio/Navbar";
 import HeroSection from "../sections/Hero.jsx";
@@ -199,6 +199,7 @@ export default function PortfolioShell({
   const [mountStage, setMountStage] = useState(() =>
     sectionComponents ? 4 : 0
   );
+  const smootherRef = useRef(null);
   const hasInitialDeepLink =
     typeof window !== "undefined" &&
     Boolean(window.location.hash) &&
@@ -211,27 +212,33 @@ export default function PortfolioShell({
   );
 
   useEffect(() => {
-    if (mountStage >= 4 || typeof window === "undefined") return undefined;
-    const id = window.setTimeout(() => setMountStage((prev) => prev + 1), 65);
+    if (loading || !data || mountStage >= 4 || typeof window === "undefined") {
+      return undefined;
+    }
+    const id = window.setTimeout(() => setMountStage((prev) => prev + 1), 30);
     return () => window.clearTimeout(id);
-  }, [mountStage]);
+  }, [loading, data, mountStage]);
 
   useEffect(() => {
-    if (secondarySectionsReady || typeof window === "undefined") return undefined;
+    if (loading || !data || secondarySectionsReady || typeof window === "undefined") {
+      return undefined;
+    }
     const reveal = () => setSecondarySectionsReady(true);
+    const autoTimer = window.setTimeout(reveal, 80);
     window.addEventListener("scroll", reveal, { passive: true, once: true });
     window.addEventListener("wheel", reveal, { passive: true, once: true });
     window.addEventListener("touchstart", reveal, { passive: true, once: true });
     window.addEventListener("pointerdown", reveal, { passive: true, once: true });
     window.addEventListener("keydown", reveal, { passive: true, once: true });
     return () => {
+      window.clearTimeout(autoTimer);
       window.removeEventListener("scroll", reveal);
       window.removeEventListener("wheel", reveal);
       window.removeEventListener("touchstart", reveal);
       window.removeEventListener("pointerdown", reveal);
       window.removeEventListener("keydown", reveal);
     };
-  }, [secondarySectionsReady]);
+  }, [loading, data, secondarySectionsReady]);
 
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
@@ -259,11 +266,140 @@ export default function PortfolioShell({
   }, []);
 
   useEffect(() => {
-    if (descentReady || typeof window === "undefined") {
+    if (loading || !data || typeof window === "undefined") return undefined;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+      return undefined;
+    }
+
+    let cancelled = false;
+    let smoother = null;
+    const wrapperEl = document.getElementById("smooth-wrapper");
+
+    const onWrapperScroll = () => {
+      if (!wrapperEl || !wrapperEl.scrollTop) return;
+      const offset = wrapperEl.scrollTop;
+      wrapperEl.scrollTop = 0;
+      const nextY = (window.scrollY ?? window.pageYOffset ?? 0) + offset;
+      smootherRef.current?.scrollTop(nextY);
+      window.scrollTo(0, nextY);
+    };
+    wrapperEl?.addEventListener("scroll", onWrapperScroll, { passive: true });
+
+    Promise.all([
+      import("gsap"),
+      import("gsap/ScrollTrigger"),
+      import("gsap/ScrollSmoother"),
+    ])
+      .then(([{ default: gsap }, { ScrollTrigger }, { ScrollSmoother }]) => {
+        if (cancelled) return;
+        gsap.registerPlugin(ScrollTrigger, ScrollSmoother);
+        const contentEl = document.getElementById("smooth-content");
+        if (!wrapperEl || !contentEl) return;
+
+        ScrollSmoother.get()?.kill();
+        smoother = ScrollSmoother.create({
+          wrapper: wrapperEl,
+          content: contentEl,
+          smooth: 1.05,
+          speed: 1,
+          smoothTouch: 0.1,
+          effects: false,
+          ignoreMobileResize: true,
+        });
+        smootherRef.current = smoother;
+      })
+      .catch(() => {});
+
+    const handleHashLinkClick = (event) => {
+      const anchor = event.target?.closest?.('a[href^="#"]');
+      if (!anchor || anchor.getAttribute("href") === "#") return;
+      const activeSmoother = smootherRef.current;
+      if (!activeSmoother) return;
+
+      const targetId = anchor.getAttribute("href").slice(1);
+      const targetEl = document.getElementById(targetId);
+      if (!targetEl) return;
+
+      if (targetId !== "hero") {
+        setSecondarySectionsReady(true);
+        setDescentReady(true);
+        setMountStage(4);
+      }
+
+      event.preventDefault();
+      if (window.location.hash !== `#${targetId}`) {
+        window.history.pushState(null, "", `#${targetId}`);
+      }
+      activeSmoother.scrollTo(targetEl, true, "top top");
+    };
+    document.addEventListener("click", handleHashLinkClick);
+
+    return () => {
+      cancelled = true;
+      wrapperEl?.removeEventListener("scroll", onWrapperScroll);
+      document.removeEventListener("click", handleHashLinkClick);
+      smoother?.kill?.();
+      if (smootherRef.current === smoother) {
+        smootherRef.current = null;
+      }
+    };
+  }, [loading, data]);
+
+  useLayoutEffect(() => {
+    if (loading || !data || typeof window === "undefined") return;
+    const isOverlay = Boolean(location.pathname.startsWith("/projects/"));
+    const applyState = (smoother) => {
+      if (!smoother) return;
+      if (isOverlay) {
+        const targetY =
+          typeof location.state?.scrollY === "number"
+            ? location.state.scrollY
+            : (window.scrollY ?? window.pageYOffset ?? 0);
+        if (Math.abs((smoother.scrollTop?.() ?? 0) - targetY) > 2) {
+          smoother.scrollTop(targetY);
+        }
+        smoother.paused(true);
+        return;
+      }
+
+      smoother.paused(false);
+      if (typeof location.state?.restoreScrollY === "number") {
+        const restoreY = location.state.restoreScrollY;
+        smoother.scrollTop(restoreY);
+        window.scrollTo(0, restoreY);
+      }
+    };
+
+    if (smootherRef.current) {
+      applyState(smootherRef.current);
+      return;
+    }
+
+    import("gsap/ScrollSmoother")
+      .then(({ ScrollSmoother }) => applyState(ScrollSmoother.get()))
+      .catch(() => {});
+  }, [loading, data, location.pathname, location.state]);
+
+  useEffect(() => {
+    if (loading || !data || mountStage < 4 || typeof window === "undefined") return;
+    if (smootherRef.current) {
+      smootherRef.current.refresh?.();
+      return;
+    }
+    import("gsap/ScrollSmoother")
+      .then(({ ScrollSmoother }) => {
+        ScrollSmoother.get()?.refresh?.();
+      })
+      .catch(() => {});
+  }, [loading, data, mountStage, secondarySectionsReady]);
+
+  useEffect(() => {
+    if (loading || !data || descentReady || typeof window === "undefined") {
       return undefined;
     }
 
     const activate = () => setDescentReady(true);
+    const autoTimer = window.setTimeout(activate, 80);
 
     window.addEventListener("scroll", activate, { passive: true, once: true });
     window.addEventListener("wheel", activate, { passive: true, once: true });
@@ -271,12 +407,13 @@ export default function PortfolioShell({
     window.addEventListener("pointerdown", activate, { passive: true, once: true });
 
     return () => {
+      window.clearTimeout(autoTimer);
       window.removeEventListener("scroll", activate);
       window.removeEventListener("wheel", activate);
       window.removeEventListener("touchstart", activate);
       window.removeEventListener("pointerdown", activate);
     };
-  }, [descentReady]);
+  }, [loading, data, descentReady]);
 
   const visibleSectionIds = useMemo(
     () => getVisibleSections(data?.settings),
@@ -316,15 +453,31 @@ export default function PortfolioShell({
     }
 
     const target = document.getElementById(targetId);
-    if (target && typeof target.scrollIntoView === "function") {
+    if (target) {
       const prefersReduced =
         typeof window !== "undefined" &&
         typeof window.matchMedia === "function" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      target.scrollIntoView({
-        behavior: prefersReduced ? "auto" : "smooth",
-        block: "start",
-      });
+      import("gsap/ScrollSmoother")
+        .then(({ ScrollSmoother }) => {
+          const smoother = ScrollSmoother.get();
+          if (smoother) {
+            smoother.scrollTo(target, !prefersReduced, "top top");
+          } else if (typeof target.scrollIntoView === "function") {
+            target.scrollIntoView({
+              behavior: prefersReduced ? "auto" : "smooth",
+              block: "start",
+            });
+          }
+        })
+        .catch(() => {
+          if (typeof target.scrollIntoView === "function") {
+            target.scrollIntoView({
+              behavior: prefersReduced ? "auto" : "smooth",
+              block: "start",
+            });
+          }
+        });
     }
   }, [location.hash, loading, data, secondarySectionsReady]);
 
@@ -442,16 +595,19 @@ export default function PortfolioShell({
 
       <MagneticCursor />
 
-      <main id="main-content" tabIndex={-1} className="relative outline-none">
-        {descentReady && DescentStage && (
-          <Suspense fallback={null}>
-            <DescentStage
-              visibleSections={visibleSectionIds}
-              data={data}
-              sectionsReady={secondarySectionsReady && mountStage >= 4}
-            />
-          </Suspense>
-        )}
+      {descentReady && DescentStage && (
+        <Suspense fallback={null}>
+          <DescentStage
+            visibleSections={visibleSectionIds}
+            data={data}
+            sectionsReady={secondarySectionsReady && mountStage >= 4}
+          />
+        </Suspense>
+      )}
+
+      <div id="smooth-wrapper">
+        <div id="smooth-content">
+          <main id="main-content" tabIndex={-1} className="relative outline-none">
 
         {visibleSectionIds.map((id) => {
           const meta = SECTION_META[id];
@@ -495,7 +651,13 @@ export default function PortfolioShell({
             id === "education" ||
             id === "honors";
           const stageThreshold =
-            id === "hero" ? 0 : id === "about" ? 1 : id === "work" ? 2 : 3;
+            id === "hero"
+              ? 0
+              : id === "about" || id === "skills"
+                ? 1
+                : id === "work"
+                  ? 2
+                  : 3;
           const canRenderSection =
             mountStage >= stageThreshold &&
             (!isDeferredSecondary || secondarySectionsReady);
@@ -564,6 +726,8 @@ export default function PortfolioShell({
           )}
         </div>
       </footer>
+        </div>
+      </div>
 
       <PortfolioRevalidateNotice />
       {overlay}

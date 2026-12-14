@@ -149,7 +149,7 @@ export function DescentStage({
             loading="lazy"
             decoding="async"
             data-descent-pose={key}
-            className="pointer-events-none absolute inset-0 h-full w-full object-contain drop-shadow-[0_18px_28px_rgba(11,18,32,0.34)]"
+            className="pointer-events-none absolute inset-0 h-full w-full object-contain drop-shadow-[0_18px_28px_rgba(11,18,32,0.34)] motion-safe:transition-opacity motion-safe:duration-300 motion-safe:ease-out"
             style={{ opacity: 0 }}
           />
         ))}

@@ -230,7 +230,7 @@ export default function Footer({
                 className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.22em]"
                 style={{ color: "var(--color-accent)" }}
               >
-                Launchpad · Touchdown Complete
+                Sprint Arena · Touchdown Complete
               </span>
               <p
                 className="font-display text-3xl sm:text-5xl tracking-tight"

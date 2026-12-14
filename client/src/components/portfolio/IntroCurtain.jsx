@@ -269,11 +269,11 @@ export function IntroCurtain({ ownerName = "Sriram R", onComplete = null }) {
         ))}
       </div>
 
-      {/* Atmospheric ambient radial bloom */}
+      {/* Atmospheric ambient radial bloom (responsive across mobile & desktop) */}
       <div
         ref={auraRef}
         aria-hidden="true"
-        className="pointer-events-none absolute h-[540px] w-[540px] rounded-full blur-3xl will-change-transform"
+        className="pointer-events-none absolute h-[74vw] w-[74vw] min-h-[280px] min-w-[280px] max-h-[560px] max-w-[560px] rounded-full blur-3xl will-change-transform"
         style={{
           opacity: 0,
           background:
@@ -281,59 +281,62 @@ export function IntroCurtain({ ownerName = "Sriram R", onComplete = null }) {
         }}
       />
 
-      {/* Fullscreen DrawSVG Flowing Organic Silk Ribbons */}
+      {/* Responsive DrawSVG Flowing Silk Ribbons scaled cleanly for both mobile portrait and desktop */}
       <svg
         aria-hidden="true"
-        viewBox="0 0 1200 680"
-        preserveAspectRatio="xMidYMid slice"
-        className="pointer-events-none absolute inset-0 z-10 h-full w-full"
+        viewBox="0 0 1200 320"
+        preserveAspectRatio="xMidYMid meet"
+        className="pointer-events-none absolute inset-x-0 top-1/2 z-10 h-auto w-[108vw] sm:w-full max-w-[1440px] -translate-x-[4vw] sm:translate-x-0 -translate-y-1/2 overflow-visible"
       >
         <defs>
           <linearGradient id="intro-silk-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.15" />
-            <stop offset="50%" stopColor="var(--color-accent-secondary, var(--color-accent))" stopOpacity="0.85" />
-            <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0.2" />
+            <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.18" />
+            <stop offset="50%" stopColor="var(--color-accent-secondary, var(--color-accent))" stopOpacity="0.92" />
+            <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0.22" />
           </linearGradient>
         </defs>
         <g fill="none" stroke="url(#intro-silk-grad)" strokeLinecap="round">
           <path
             data-intro-draw="silk"
-            d="M -60 440 C 220 260, 420 490, 620 330 C 820 170, 990 360, 1260 220"
-            strokeWidth="2.2"
+            d="M 10 235 C 240 80, 460 275, 680 150 C 880 35, 1040 195, 1190 105"
+            strokeWidth="3"
           />
           <path
             data-intro-draw="silk"
-            d="M -40 260 C 260 420, 460 190, 680 355 C 880 505, 1040 270, 1260 390"
-            strokeWidth="1.5"
-            opacity="0.7"
+            d="M 20 115 C 260 250, 470 55, 700 185 C 895 290, 1050 115, 1185 215"
+            strokeWidth="2"
+            opacity="0.72"
           />
           <path
             data-intro-draw="silk"
-            d="M 160 560 Q 600 415 1040 520"
-            strokeWidth="1.2"
-            opacity="0.45"
+            d="M 110 278 Q 600 190 1090 265"
+            strokeWidth="1.6"
+            opacity="0.48"
           />
         </g>
       </svg>
 
-      {/* Clean Editorial Archivo Black Lockup */}
+      {/* Clean Editorial Archivo Black Lockup spanning >= 75% viewport width on mobile & desktop */}
       <div
         ref={lockupRef}
-        className="relative z-20 flex w-full max-w-2xl flex-col items-center gap-3 px-6 text-center"
+        className="relative z-20 flex w-full flex-col items-center gap-3 sm:gap-4 px-2 sm:px-6 text-center"
       >
         <span
           data-intro-ui="true"
-          className="font-mono text-[11px] font-semibold uppercase tracking-[0.32em]"
+          className="font-mono text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.22em] sm:tracking-[0.32em]"
           style={{ opacity: 0, color: "var(--color-accent)" }}
         >
           SRIRAM R · PORTFOLIO
         </span>
 
-        <div className="overflow-hidden py-2" style={{ perspective: "900px" }}>
+        <div className="flex w-full justify-center overflow-hidden px-5 sm:px-10 py-5" style={{ perspective: "900px" }}>
           <p
             aria-label={firstWord}
-            className="flex items-center justify-center font-display text-5xl sm:text-7xl md:text-8xl uppercase leading-[0.85] tracking-[-0.055em]"
-            style={{ color: "var(--color-text-primary)" }}
+            className="flex items-center justify-center font-display uppercase whitespace-nowrap leading-[0.82] tracking-[-0.036em]"
+            style={{
+              fontSize: "clamp(3.2rem, min(18.6vw, 36vh), 16rem)",
+              color: "var(--color-text-primary)",
+            }}
           >
             {letters.map((char, idx) => (
               <span

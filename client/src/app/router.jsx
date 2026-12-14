@@ -90,7 +90,7 @@ function AdminToaster() {
 /**
  * Accessible Suspense fallback displayed while lazy route chunks load.
  */
-export function RouteFallback({ label = "Loading page..." }) {
+function RouteFallback({ label = "Loading page..." }) {
   return (
     <div
       role="status"
@@ -120,7 +120,7 @@ export function RouteFallback({ label = "Loading page..." }) {
 /**
  * Accessible 404 Not Found view with navigation back to the portfolio home route.
  */
-export function NotFoundPage() {
+function NotFoundPage() {
   return (
     <main
       id="main-content"

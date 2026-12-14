@@ -668,5 +668,124 @@ describe("DM-05 & QA-04: Login & Admin Panel V3", () => {
         );
       });
     });
+
+    it("normalizes legacy V2 data shapes before saving and surfaces server validation details", async () => {
+      const user = userEvent.setup();
+      axios.get.mockResolvedValueOnce({
+        data: {
+          profile: {
+            name: "Sriram",
+            title: "Developer",
+            email: "sriram@example.com",
+            other_portfolio: "https://old.example.com",
+          },
+          links: {
+            website_1: "https://siteone.example.com",
+            other_portfolio: "https://old.example.com",
+          },
+          languages: ["English", "Tamil"],
+          professional_skills: ["Teamwork"],
+          awards: ["Winner"],
+          certifications: ["Cert A"],
+          skills: {
+            Frontend: ["React", "Redux"],
+          },
+          projects: [
+            {
+              name: "Legacy App",
+              description: "Built with MERN stack.",
+              technologies: "React, Node.js, MongoDB",
+              images: [],
+            },
+          ],
+          experience: [
+            {
+              role: "Intern",
+              company: "Acme",
+              period: "2024",
+            },
+          ],
+          education: [],
+          achievements: [],
+          settings: { showEducation: true, showAchievements: true },
+        },
+      });
+      axios.post.mockResolvedValueOnce({ data: { success: true } });
+
+      renderAdmin();
+      await screen.findByDisplayValue("Sriram");
+
+      await user.click(screen.getByRole("button", { name: /^profile$/i }));
+      const nameInput = screen.getByLabelText(/full name/i);
+      await user.clear(nameInput);
+      await user.type(nameInput, "Sriram R");
+
+      await user.click(screen.getAllByRole("button", { name: /save changes/i })[0]);
+
+      await waitFor(() => {
+        expect(axios.post).toHaveBeenCalledWith(
+          "/api/portfolio",
+          expect.objectContaining({
+            profile: expect.not.objectContaining({ other_portfolio: expect.anything() }),
+            links: expect.not.objectContaining({ other_portfolio: expect.anything() }),
+            about: expect.objectContaining({
+              languages: ["English", "Tamil"],
+              professional_skills: ["Teamwork"],
+            }),
+            skills: {
+              Frontend: [
+                { name: "React", enabled: true },
+                { name: "Redux", enabled: true },
+              ],
+            },
+            projects: [
+              expect.objectContaining({
+                id: "legacy-app",
+                summary: "Built with MERN stack.",
+                technologies: ["React", "Node.js", "MongoDB"],
+                sortOrder: 0,
+              }),
+            ],
+            experience: [
+              expect.objectContaining({
+                id: "intern-acme-2024",
+              }),
+            ],
+            _archive: expect.objectContaining({
+              awards: ["Winner"],
+              certifications: ["Cert A"],
+            }),
+          }),
+          expect.objectContaining({ withCredentials: true }),
+        );
+      });
+
+      axios.post.mockRejectedValueOnce({
+        response: {
+          status: 400,
+          data: {
+            error: "Validation failed",
+            details: [
+              {
+                path: "achievements.3.link",
+                message: "Must be a valid https:// URL or empty string",
+              },
+            ],
+          },
+        },
+      });
+
+      await user.type(nameInput, " Dev");
+      await user.click(screen.getAllByRole("button", { name: /save changes/i })[0]);
+
+      await waitFor(() => {
+        expect(toast.error).toHaveBeenCalledWith(
+          "Validation failed (achievements.3.link: Must be a valid https:// URL or empty string)",
+        );
+      });
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /achievements\.3\.link.*Must be a valid https:\/\/ URL or empty string/i,
+      );
+    });
   });
 });

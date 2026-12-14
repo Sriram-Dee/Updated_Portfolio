@@ -35,16 +35,6 @@
   }
 }
 
-@keyframes floatCue {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    transform: translate3d(0, 6px, 0);
-  }
-}
-
 @keyframes airStreakUp {
   0% {
     transform: translate3d(0, 26px, 0) scaleY(0.75);
@@ -100,10 +90,6 @@
   .sky-cloud-fast {
     animation: skyCloudDriftFast 18s ease-in-out infinite;
   }
-
-  .hero-float-cue {
-    animation: floatCue 2.4s ease-in-out infinite;
-  }
 }
 
 .landing-shockwave-ring {
@@ -146,7 +132,6 @@
 @media (prefers-reduced-motion: reduce) {
   .sky-cloud-slow,
   .sky-cloud-fast,
-  .hero-float-cue,
   .falling-wind-streak,
   .falling-wind-streak-alt,
   .phone-ambient-sway,

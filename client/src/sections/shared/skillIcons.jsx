@@ -18,7 +18,6 @@ import {
   Layers,
   Layout,
   Lock,
-  Monitor,
   Network,
   Palette,
   Plug,
@@ -32,7 +31,6 @@ import {
   Terminal,
   Webhook,
   Workflow,
-  Wrench,
   Zap,
 } from "lucide-react";
 
@@ -143,14 +141,6 @@ const SKILL_ICON_MAP = {
   figma: Palette,
 };
 
-const CATEGORY_ICON_MAP = {
-  frontend: Monitor,
-  backend: Server,
-  devops: Container,
-  "ai engineering": BrainCircuit,
-  tools: Wrench,
-};
-
 const ALIAS_PATTERNS = [
   ["react", Atom],
   ["mongo", Database],
@@ -175,7 +165,7 @@ const ALIAS_PATTERNS = [
  * @param {unknown} skillName
  * @returns {import("lucide-react").LucideIcon}
  */
-export function resolveSkillIconComponent(skillName) {
+function resolveSkillIconComponent(skillName) {
   if (typeof skillName !== "string" || !skillName.trim()) {
     return Code2;
   }
@@ -192,32 +182,6 @@ export function resolveSkillIconComponent(skillName) {
   }
 
   return Code2;
-}
-
-/**
- * Resolve an explicit tree-shaken `lucide-react` icon component for a skill category.
- *
- * @param {unknown} categoryName
- * @returns {import("lucide-react").LucideIcon}
- */
-export function resolveCategoryIconComponent(categoryName) {
-  if (typeof categoryName !== "string" || !categoryName.trim()) {
-    return Layers;
-  }
-
-  const normalized = categoryName.toLowerCase().trim();
-  if (CATEGORY_ICON_MAP[normalized]) {
-    return CATEGORY_ICON_MAP[normalized];
-  }
-  if (normalized.includes("cloud")) return Cloud;
-  if (normalized.includes("ai")) return BrainCircuit;
-  if (normalized.includes("front")) return Monitor;
-  if (normalized.includes("back") || normalized.includes("data")) return Server;
-  if (normalized.includes("devops") || normalized.includes("infra")) {
-    return Container;
-  }
-  if (normalized.includes("tool")) return Wrench;
-  return Layers;
 }
 
 /**

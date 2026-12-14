@@ -35,6 +35,7 @@ import { evaluatePaletteContrast, normalizeHex } from "@/theme/contrast";
 import { computeThemeTokens } from "@/theme/tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { cn, generateId } from "@/utils/helpers";
+import { normalizePortfolioData } from "@/utils/normalizePortfolioData";
 
 const NAV_ITEMS = [
   { id: "theme", label: "Theme", icon: Palette },
@@ -1757,6 +1758,7 @@ const Admin = () => {
   const [activeTab, setActiveTab] = useState("profile");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
+  const [validationErrors, setValidationErrors] = useState([]);
   const [previewImage, setPreviewImage] = useState(null);
   const navigate = useNavigate();
 
@@ -1780,11 +1782,14 @@ const Admin = () => {
           withCredentials: true,
         });
         if (active) {
-          setData(response.data);
-          if (applyThemeV3 && (response.data?.themeV3 || response.data?.theme)) {
+          const normalizedData = normalizePortfolioData(response.data, {
+            preserveMissingThemeV3: true,
+          });
+          setData(normalizedData);
+          if (applyThemeV3 && (normalizedData?.themeV3 || normalizedData?.theme)) {
             applyThemeV3(
-              response.data?.themeV3 ?? null,
-              response.data?.theme ?? null,
+              normalizedData?.themeV3 ?? null,
+              normalizedData?.theme ?? null,
             );
           }
         }
@@ -1854,8 +1859,10 @@ const Admin = () => {
 
   const handleSave = async () => {
     setSaving(true);
+    setValidationErrors([]);
     try {
-      const processedData = await processUploads(data);
+      const uploadedData = await processUploads(data);
+      const processedData = normalizePortfolioData(uploadedData);
       if (processedData?.themeV3?.dark) {
         const dark = processedData.themeV3.dark;
         const darkTokens = computeThemeTokens(dark, "dark");
@@ -1892,11 +1899,18 @@ const Admin = () => {
       setIsDirty(false);
       toast.success("Changes saved successfully!");
     } catch (error) {
-      const msg =
+      const details = Array.isArray(error?.response?.data?.details)
+        ? error.response.data.details
+        : [];
+      setValidationErrors(details);
+      const firstDetail = details[0]
+        ? `${details[0].path ? `${details[0].path}: ` : ""}${details[0].message}`
+        : "";
+      const baseMsg =
         error?.response?.data?.error ||
         error?.message ||
         "Failed to save changes";
-      toast.error(msg);
+      toast.error(firstDetail ? `${baseMsg} (${firstDetail})` : baseMsg);
       if (error?.response?.status === 401) {
         await handleLogout();
       }
@@ -2195,7 +2209,43 @@ const Admin = () => {
           </header>
 
           <div className="p-5 lg:p-8">
-            <div className="mx-auto max-w-4xl">{renderTab()}</div>
+            <div className="mx-auto max-w-4xl">
+              {validationErrors.length > 0 && (
+                <div
+                  role="alert"
+                  className="mb-6 rounded-2xl border p-4 text-sm"
+                  style={{
+                    borderColor: "var(--color-error)",
+                    backgroundColor: "color-mix(in srgb, var(--color-error) 10%, transparent)",
+                    color: "var(--color-text-primary)",
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <p className="font-semibold" style={{ color: "var(--color-error)" }}>
+                        Save blocked by validation errors ({validationErrors.length})
+                      </p>
+                      <ul className="list-disc space-y-1 pl-5 text-xs">
+                        {validationErrors.slice(0, 8).map((err, idx) => (
+                          <li key={`${err.path || "root"}-${idx}`}>
+                            <code className="font-semibold">{err.path || "root"}</code>: {err.message}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Dismiss validation errors"
+                      onClick={() => setValidationErrors([])}
+                      className="rounded-lg p-1 opacity-80 hover:opacity-100"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                </div>
+              )}
+              {renderTab()}
+            </div>
           </div>
         </main>
       </div>

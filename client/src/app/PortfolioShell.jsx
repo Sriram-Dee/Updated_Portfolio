@@ -22,8 +22,7 @@ export const SECTION_IDS = [
   "contact",
 ];
 
-// eslint-disable-next-line react-refresh/only-export-components
-export const SECTION_META = {
+const SECTION_META = {
   hero: {
     id: "hero",
     label: "Home",
@@ -327,6 +326,15 @@ export default function PortfolioShell({
           },
         });
         smootherRef.current = smoother;
+        const hasHashDeepLink =
+          Boolean(window.location.hash) && window.location.hash !== "#hero";
+        const hasRestoreScroll =
+          typeof window.history.state?.usr?.restoreScrollY === "number";
+        if (!hasHashDeepLink && !hasRestoreScroll) {
+          wrapperEl.scrollTop = 0;
+          smoother.scrollTop(0);
+          window.scrollTo(0, 0);
+        }
       })
       .catch(() => {});
 

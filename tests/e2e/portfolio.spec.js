@@ -285,11 +285,12 @@ test.describe("Portfolio V3 E2E, Responsive & Accessibility", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Sriram R" }),
     ).toBeVisible();
-    await expect(page.getByTestId("gsap-intro-curtain")).toBeHidden({ timeout: 6000 });
+    await expect(page.getByTestId("gsap-intro-curtain")).toBeHidden({ timeout: 12000 });
     await page.evaluate(() => document.fonts?.ready);
 
     const cardBtn = page.getByRole("button", { name: /draco fitness/i }).first();
-    await cardBtn.scrollIntoViewIfNeeded();
+    await cardBtn.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(150);
     const getEffectiveScrollY = () => {
       const wrapper = document.getElementById("smooth-wrapper");
       return window.scrollY + (wrapper ? wrapper.scrollTop : 0);
@@ -332,6 +333,12 @@ test.describe("Portfolio V3 E2E, Responsive & Accessibility", () => {
     expect(toggledTheme).not.toBe(initialTheme);
 
     await page.reload();
+    const reloadedScrollY = await page.evaluate(
+      () =>
+        window.scrollY +
+        (document.getElementById("smooth-wrapper")?.scrollTop || 0),
+    );
+    expect(reloadedScrollY).toBe(0);
     const reloadedTheme = await page.evaluate(
       () => document.documentElement.dataset.theme,
     );

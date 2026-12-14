@@ -72,6 +72,26 @@
   animation: airStreakUp 0.48s linear infinite;
 }
 
+@keyframes phonePendulumSway {
+  0%,
+  100% {
+    transform: rotate(-4.5deg);
+  }
+  50% {
+    transform: rotate(4.5deg);
+  }
+}
+
+.phone-ambient-sway {
+  transform-origin: 50% 0%;
+  animation: phonePendulumSway 3.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+[data-dragging="true"] .phone-ambient-sway {
+  animation: none;
+}
+
 @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
   .sky-cloud-slow {
     animation: skyCloudDriftSlow 26s ease-in-out infinite;
@@ -129,6 +149,7 @@
   .hero-float-cue,
   .falling-wind-streak,
   .falling-wind-streak-alt,
+  .phone-ambient-sway,
   .landing-shockwave-active.landing-shockwave-ring::after {
     animation: none !important;
   }

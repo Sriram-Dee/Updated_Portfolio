@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { CodeXml, Menu, Moon, Sun, Volume2, VolumeX, X } from "lucide-react";
+import { ChevronDown, CodeXml, Menu, Moon, Sun, Volume2, VolumeX, X } from "lucide-react";
 import { cn } from "@/utils/helpers";
 import { useTheme } from "@/theme/ThemeProvider";
 import { usePortfolio } from "@/app/PortfolioContext";
@@ -26,6 +26,7 @@ const DEFAULT_NAV_SECTIONS = [
 const DEFAULT_LABELS = Object.fromEntries(
   DEFAULT_NAV_SECTIONS.map((item) => [item.id, item.label])
 );
+const PRIMARY_PILL_IDS = new Set(["about", "skills", "work", "contact"]);
 
 function useOptionalPortfolio() {
   try {
@@ -71,9 +72,29 @@ const Navbar = ({ sections, activeSection }) => {
   const [scrollProgress, setScrollProgress] = useState(0);
   const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const mobileToggleRef = useRef(null);
+  const moreMenuRef = useRef(null);
 
   useEffect(() => subscribeSound(setSoundOn), []);
+
+  useEffect(() => {
+    if (!moreMenuOpen) return undefined;
+    const handleOutside = (event) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(event.target)) {
+        setMoreMenuOpen(false);
+      }
+    };
+    const handleEsc = (event) => {
+      if (event.key === "Escape") setMoreMenuOpen(false);
+    };
+    window.addEventListener("pointerdown", handleOutside);
+    window.addEventListener("keydown", handleEsc);
+    return () => {
+      window.removeEventListener("pointerdown", handleOutside);
+      window.removeEventListener("keydown", handleEsc);
+    };
+  }, [moreMenuOpen]);
 
   const mode = theme?.mode ?? "dark";
   const toggleMode = theme?.toggleMode;
@@ -133,9 +154,25 @@ const Navbar = ({ sections, activeSection }) => {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [mobileMenuOpen]);
 
+  const primaryDesktopSections = useMemo(
+    () => resolvedSections.filter((s) => PRIMARY_PILL_IDS.has(s.id)),
+    [resolvedSections]
+  );
+  const secondaryDesktopSections = useMemo(
+    () =>
+      resolvedSections.filter(
+        (s) => s.id !== "hero" && !PRIMARY_PILL_IDS.has(s.id)
+      ),
+    [resolvedSections]
+  );
+  const isSecondaryActive = secondaryDesktopSections.some(
+    (s) => s.id === activeSection
+  );
+
   const handleNavigateToSection = useCallback(
     (sectionId) => {
       setMobileMenuOpen(false);
+      setMoreMenuOpen(false);
       playTick(980);
       if (location.pathname === "/") {
         if (sectionId === "hero" && typeof window !== "undefined") {
@@ -163,34 +200,35 @@ const Navbar = ({ sections, activeSection }) => {
       aria-label="Primary navigation"
       className={cn(
         "fixed top-0 left-0 right-0 z-50 pointer-events-none transition-all duration-300",
-        scrolled ? "pt-3" : "pt-4 sm:pt-5"
+        scrolled ? "pt-2.5" : "pt-3.5 sm:pt-4"
       )}
     >
       <div className="container flex flex-col items-center">
         <div
-          className="pointer-events-auto relative flex w-full max-w-4xl items-center justify-between gap-2 rounded-full border px-3 sm:px-4 py-1.5 backdrop-blur-xl transition-all duration-300"
+          className="pointer-events-auto relative flex w-fit max-w-[95vw] items-center justify-between gap-1.5 sm:gap-2 rounded-full border px-2 sm:px-3 py-1 backdrop-blur-xl transition-all duration-300"
           style={{
             backgroundColor:
               mode === "dark"
-                ? "color-mix(in srgb, var(--color-secondary) 78%, transparent)"
-                : "color-mix(in srgb, #FFFFFF 76%, var(--color-secondary) 24%)",
+                ? "color-mix(in srgb, var(--color-secondary) 80%, transparent)"
+                : "color-mix(in srgb, #FFFFFF 78%, var(--color-secondary) 22%)",
             borderColor: scrolled
-              ? "color-mix(in srgb, var(--color-accent) 34%, var(--color-border))"
-              : "color-mix(in srgb, var(--color-border) 78%, transparent)",
+              ? "color-mix(in srgb, var(--color-accent) 36%, var(--color-border))"
+              : "color-mix(in srgb, var(--color-border) 82%, transparent)",
             boxShadow: scrolled
-              ? "0 18px 44px -18px rgba(0, 0, 0, 0.32)"
+              ? "0 18px 44px -18px rgba(0, 0, 0, 0.34)"
               : "0 10px 30px -16px rgba(15, 23, 42, 0.16)",
           }}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <a
               href="/#hero"
               aria-label={`${brandName} — Back to top`}
+              aria-current={activeSection === "hero" ? "location" : undefined}
               onClick={(event) => {
                 event.preventDefault();
                 handleNavigateToSection("hero");
               }}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center gap-2 rounded-full px-2 font-semibold transition-transform hover:scale-[1.02]"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-full px-1.5 font-semibold transition-transform hover:scale-[1.03]"
               style={{ color: "var(--color-text-primary)" }}
             >
               <span
@@ -200,22 +238,22 @@ const Navbar = ({ sections, activeSection }) => {
                   color: "var(--color-on-accent)",
                 }}
               >
-                <CodeXml size={17} aria-hidden="true" />
+                <CodeXml size={16} aria-hidden="true" />
               </span>
-              <span className="hidden sm:inline font-display tracking-tight text-sm">
+              <span className="sm:hidden font-display tracking-tight text-xs pr-1">
                 {brandName}
               </span>
             </a>
 
             <span
               aria-hidden="true"
-              className="hidden md:inline-block h-5 w-px"
+              className="hidden md:inline-block h-4 w-px"
               style={{ backgroundColor: "var(--color-border)" }}
             />
           </div>
 
-          <div className="hidden md:flex items-center gap-0.5 lg:gap-1">
-            {resolvedSections.map((section) => {
+          <div className="hidden md:flex items-center gap-0.5">
+            {primaryDesktopSections.map((section) => {
               const isActive = activeSection === section.id;
               return (
                 <a
@@ -227,7 +265,7 @@ const Navbar = ({ sections, activeSection }) => {
                   }}
                   onMouseEnter={() => playTick(1080)}
                   aria-current={isActive ? "location" : undefined}
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-2.5 lg:px-3 py-1.5 text-xs lg:text-[13px] font-medium transition-all"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-3 py-1.5 text-xs font-medium transition-all"
                   style={
                     isActive
                       ? {
@@ -243,7 +281,91 @@ const Navbar = ({ sections, activeSection }) => {
                 </a>
               );
             })}
+
+            {secondaryDesktopSections.length > 0 && (
+              <div ref={moreMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTick(1020);
+                    setMoreMenuOpen((prev) => !prev);
+                  }}
+                  aria-expanded={moreMenuOpen}
+                  aria-haspopup="menu"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-all"
+                  style={
+                    isSecondaryActive
+                      ? {
+                          backgroundColor: "var(--color-accent)",
+                          color: "var(--color-on-accent)",
+                        }
+                      : {
+                          color: "var(--color-text-secondary)",
+                        }
+                  }
+                >
+                  <span>More</span>
+                  <ChevronDown
+                    size={13}
+                    aria-hidden="true"
+                    className={cn(
+                      "transition-transform duration-200",
+                      moreMenuOpen && "rotate-180"
+                    )}
+                  />
+                </button>
+
+                {moreMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-full mt-2 flex min-w-[164px] flex-col gap-1 rounded-2xl border p-1.5 shadow-xl backdrop-blur-xl"
+                    style={{
+                      backgroundColor:
+                        mode === "dark"
+                          ? "color-mix(in srgb, var(--color-secondary) 94%, transparent)"
+                          : "color-mix(in srgb, #FFFFFF 94%, var(--color-secondary) 6%)",
+                      borderColor: "var(--color-border)",
+                    }}
+                  >
+                    {secondaryDesktopSections.map((section) => {
+                      const isActive = activeSection === section.id;
+                      return (
+                        <a
+                          key={section.id}
+                          role="menuitem"
+                          href={`/#${section.id}`}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            handleNavigateToSection(section.id);
+                          }}
+                          aria-current={isActive ? "location" : undefined}
+                          className="inline-flex min-h-[44px] items-center justify-between rounded-xl px-3.5 py-2 text-xs font-medium transition-colors"
+                          style={
+                            isActive
+                              ? {
+                                  backgroundColor: "var(--color-accent)",
+                                  color: "var(--color-on-accent)",
+                                }
+                              : {
+                                  color: "var(--color-text-primary)",
+                                }
+                          }
+                        >
+                          <span>{section.label}</span>
+                        </a>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
+
+          <span
+            aria-hidden="true"
+            className="hidden md:inline-block h-4 w-px"
+            style={{ backgroundColor: "var(--color-border)" }}
+          />
 
           <div className="flex items-center gap-1.5">
             <button
@@ -331,7 +453,7 @@ const Navbar = ({ sections, activeSection }) => {
 
         <div
           aria-hidden="true"
-          className="mt-1 h-[2px] w-[86%] max-w-3xl overflow-hidden rounded-full opacity-75"
+          className="mt-1 h-[2px] w-48 sm:w-64 overflow-hidden rounded-full opacity-75"
           style={{
             backgroundColor: "color-mix(in srgb, var(--color-border) 35%, transparent)",
           }}

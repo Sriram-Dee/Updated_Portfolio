@@ -4,14 +4,14 @@
  */
 
 export const PHONE_PHYSICS_DEFAULTS = Object.freeze({
-  restLength: 72,
-  maxStretch: 140,
+  restLength: 46,
+  maxStretch: 120,
   stiffness: 185,
   damping: 11.5,
   idleEpsilon: 0.15,
   maxDt: 0.032,
-  phoneWidth: 48,
-  phoneHeight: 76,
+  phoneWidth: 30,
+  phoneHeight: 50,
 });
 
 function clampValue(value, min, max) {

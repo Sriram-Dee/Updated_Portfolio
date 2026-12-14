@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, CodeXml } from "lucide-react";
 import HeroCharacterSlot from "@/descent/HeroCharacterSlot";
 import { PhoneOnCable } from "@/interactions/PhoneOnCable";
@@ -27,6 +27,7 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
 
   const [mouseOffset, setMouseOffset] = useState({ x: 0, y: 0 });
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const headingRef = useRef(null);
 
   const name = resolvedProfile?.name || "Sriram R";
   const parts = name.trim().split(/\s+/);
@@ -56,6 +57,54 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
   useEffect(() => {
     setHeroImgFailed(false);
   }, [resolvedProfile?.avatar]);
+
+  // Subtle staggered GSAP letter motion behind seated Sriram (dynamic import preserves initial JS budget)
+  useEffect(() => {
+    const root = headingRef.current;
+    if (!root || typeof window === "undefined") return undefined;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      return undefined;
+    }
+
+    let cancelled = false;
+    let ctx = null;
+
+    import("gsap")
+      .then(({ default: gsap }) => {
+        if (cancelled || !headingRef.current) return;
+        const chars = headingRef.current.querySelectorAll('[data-hero-char="true"]');
+        if (!chars.length) return;
+
+        ctx = gsap.context(() => {
+          gsap.fromTo(
+            chars,
+            { y: 26, rotateX: -22, scale: 0.94 },
+            {
+              y: 0,
+              rotateX: 0,
+              scale: 1,
+              duration: 0.72,
+              stagger: 0.05,
+              ease: "back.out(1.45)",
+            }
+          );
+
+          gsap.to(chars, {
+            y: -6,
+            duration: 2.1,
+            stagger: { each: 0.14, from: "center", repeat: -1, yoyo: true },
+            ease: "sine.inOut",
+            delay: 0.75,
+          });
+        }, headingRef);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+      ctx?.revert?.();
+    };
+  }, [displayWord, trailingWord]);
 
   const handleMouseMove = (event) => {
     if (
@@ -145,30 +194,45 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
         </span>
       </div>
 
-      {/* Main Centerpiece: Giant Edge-to-Edge Typography (z-10) Behind Seated Character (z-20) */}
-      <div className="relative z-10 my-auto flex flex-col items-center justify-center px-2 sm:px-6 py-1">
+      {/* Main Centerpiece: Giant Edge-to-Edge Typography (z-10) Directly Behind Seated Character (z-20) */}
+      <div className="relative z-10 my-auto flex w-full items-center justify-center px-2 sm:px-6 py-2">
         <div
           data-parallax-depth="0.45"
-          className="pointer-events-none relative flex w-full items-center justify-center select-none"
+          className="pointer-events-none absolute inset-x-0 top-[41%] z-10 flex -translate-y-1/2 items-center justify-center select-none"
           style={{
             transform: `translate3d(${mouseOffset.x * -0.45}px, ${mouseOffset.y * -0.25}px, 0)`,
           }}
         >
           <h1
+            ref={headingRef}
             id={headingId}
             aria-label={name}
-            className="font-display text-center uppercase whitespace-nowrap leading-[0.84] tracking-[-0.055em]"
+            className="font-display text-center uppercase whitespace-nowrap leading-[0.82] tracking-[-0.055em]"
             style={{
-              fontSize: "clamp(2.8rem, min(14.5vw, 17vh), 10.5rem)",
+              fontSize: "clamp(4.1rem, min(19.5vw, 25vh), 15.5rem)",
               color: isLight ? "#0F172A" : "var(--color-text-primary)",
               textShadow: isLight
                 ? "0 20px 60px rgba(15, 23, 42, 0.1)"
-                : "0 20px 70px rgba(34, 211, 238, 0.14)",
+                : "0 20px 70px rgba(34, 211, 238, 0.16)",
+              perspective: "800px",
             }}
           >
-            {displayWord}
+            {Array.from(displayWord).map((char, idx) => (
+              <span
+                key={`${char}-${idx}`}
+                data-hero-char="true"
+                aria-hidden="true"
+                className="inline-block will-change-transform"
+              >
+                {char}
+              </span>
+            ))}
             {trailingWord ? (
-              <span className="ml-1.5 align-top text-[0.22em] tracking-normal opacity-80">
+              <span
+                data-hero-char="true"
+                aria-hidden="true"
+                className="ml-1.5 inline-block align-top text-[0.2em] tracking-normal opacity-80"
+              >
                 {" "}
                 {trailingWord}
               </span>
@@ -176,26 +240,26 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
           </h1>
         </div>
 
-        {/* Centered Seated Sriram Overlapping Display Typography — Scales by viewport height & width */}
+        {/* Centered Seated Sriram Overlapping Giant Display Typography */}
         <div
-          className="relative z-20 -mt-[min(3.6rem,6vh)] w-full flex justify-center"
+          className="relative z-20 w-full flex justify-center"
           style={{
             transform: `translate3d(${mouseOffset.x * 0.25}px, ${mouseOffset.y * 0.18}px, 0)`,
           }}
         >
           <div
             className="relative w-full"
-            style={{ width: "min(68vw, 39vh)", maxWidth: "350px" }}
+            style={{ width: "min(68vw, 40vh)", maxWidth: "355px" }}
           >
             <HeroCharacterSlot>
-              <div className="-translate-x-1/2 -translate-y-2 pointer-events-auto">
+              <div className="-translate-x-1/2 -translate-y-1 pointer-events-auto">
                 <PhoneOnCable
                   profileName={name}
-                  width={180}
-                  height={215}
-                  anchorX={90}
-                  anchorY={10}
-                  restLength={98}
+                  width={136}
+                  height={140}
+                  anchorX={68}
+                  anchorY={6}
+                  restLength={46}
                   heroDetachControlled
                 />
               </div>

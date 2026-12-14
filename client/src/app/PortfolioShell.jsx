@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Navbar from "@/components/portfolio/Navbar";
 import HeroSection from "../sections/Hero.jsx";
-import { ParallaxRail } from "../descent/ParallaxRail.jsx";
 import { MagneticCursor } from "../interactions/MagneticCursor.jsx";
 import {
   PortfolioErrorPanel,
@@ -442,7 +441,6 @@ export default function PortfolioShell({
       </header>
 
       <MagneticCursor />
-      <ParallaxRail sections={navSections} activeSection={activeSection} />
 
       <main id="main-content" tabIndex={-1} className="relative outline-none">
         {descentReady && DescentStage && (

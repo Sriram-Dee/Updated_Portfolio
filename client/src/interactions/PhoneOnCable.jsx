@@ -60,6 +60,10 @@ export function PhoneOnCable({
     const phoneEl = phoneButtonRef.current;
     const pathEl = cablePathRef.current;
 
+    if (wrapperRef.current) {
+      wrapperRef.current.dataset.dragging = state.isDragging ? "true" : "false";
+    }
+
     if (phoneEl) {
       const offsetY = state.y - restLength;
       phoneEl.style.transform = `translate3d(${state.x.toFixed(2)}px, ${offsetY.toFixed(2)}px, 0) rotate(${state.angle.toFixed(2)}deg)`;
@@ -370,8 +374,10 @@ export function PhoneOnCable({
     restLength
   );
 
-  const baseLeft = anchorX - PHONE_WIDTH / 2;
-  const baseTop = anchorY + restLength - PHONE_HEIGHT / 2;
+  const hitWidth = Math.max(44, PHONE_WIDTH);
+  const hitHeight = Math.max(44, PHONE_HEIGHT);
+  const baseLeft = anchorX - hitWidth / 2;
+  const baseTop = anchorY + restLength - hitHeight / 2;
 
   return (
     <div
@@ -390,7 +396,7 @@ export function PhoneOnCable({
         <circle
           cx={anchorX}
           cy={anchorY}
-          r={4}
+          r={3}
           fill="var(--color-accent)"
         />
         <path
@@ -399,7 +405,7 @@ export function PhoneOnCable({
           d={initialCablePath}
           fill="none"
           stroke="var(--color-accent)"
-          strokeWidth={2.75}
+          strokeWidth={2.2}
           strokeLinecap="round"
         />
       </svg>
@@ -412,12 +418,12 @@ export function PhoneOnCable({
         onPointerDown={handlePointerDown}
         onTouchStart={handleTouchStart}
         onKeyDown={handleKeyDown}
-        className="absolute cursor-grab rounded-xl p-0 active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--color-accent)]"
+        className="absolute flex items-center justify-center cursor-grab rounded-xl p-0 active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--color-accent)]"
         style={{
           left: `${baseLeft}px`,
           top: `${baseTop}px`,
-          width: `${PHONE_WIDTH}px`,
-          height: `${PHONE_HEIGHT}px`,
+          width: `${hitWidth}px`,
+          height: `${hitHeight}px`,
           minWidth: "44px",
           minHeight: "44px",
           touchAction: "none",
@@ -427,76 +433,81 @@ export function PhoneOnCable({
           border: "none",
         }}
       >
-        <svg
-          width={PHONE_WIDTH}
-          height={PHONE_HEIGHT}
-          viewBox={`0 0 ${PHONE_WIDTH} ${PHONE_HEIGHT}`}
-          aria-hidden="true"
-          className="block h-full w-full overflow-visible"
+        <div
+          className="phone-ambient-sway flex items-center justify-center"
+          style={{ width: `${PHONE_WIDTH}px`, height: `${PHONE_HEIGHT}px` }}
         >
-          {/* USB-C connector collar */}
-          <rect
-            x={PHONE_WIDTH / 2 - 4}
-            y={-4}
-            width={8}
-            height={6}
-            rx={2}
-            fill="var(--color-accent)"
-          />
-          {/* Phone chassis */}
-          <rect
-            x={1.5}
-            y={1.5}
-            width={PHONE_WIDTH - 3}
-            height={PHONE_HEIGHT - 3}
-            rx={9}
-            fill="var(--color-secondary)"
-            stroke="var(--color-accent)"
-            strokeWidth={2}
-          />
-          {/* Phone display */}
-          <rect
-            x={5}
-            y={7}
-            width={PHONE_WIDTH - 10}
-            height={PHONE_HEIGHT - 16}
-            rx={5}
-            fill="var(--color-main)"
-            stroke="var(--color-border, var(--color-accent))"
-            strokeWidth={1}
-          />
-          {/* Top speaker notch */}
-          <rect
-            x={PHONE_WIDTH / 2 - 7}
-            y={3.5}
-            width={14}
-            height={2}
-            rx={1}
-            fill="var(--color-text-muted, var(--color-accent))"
-          />
-          {/* Screen label (owner initials or </>) */}
-          <text
-            x={PHONE_WIDTH / 2}
-            y={PHONE_HEIGHT / 2 + 2}
-            textAnchor="middle"
-            dominantBaseline="middle"
-            fill="var(--color-accent)"
-            fontSize={screenText.length > 2 ? 12 : 14}
-            fontWeight="700"
-            fontFamily="var(--font-body, system-ui, sans-serif)"
+          <svg
+            width={PHONE_WIDTH}
+            height={PHONE_HEIGHT}
+            viewBox={`0 0 ${PHONE_WIDTH} ${PHONE_HEIGHT}`}
+            aria-hidden="true"
+            className="block h-full w-full overflow-visible drop-shadow-[0_6px_12px_rgba(34,211,238,0.28)]"
           >
-            {screenText}
-          </text>
-          {/* Home indicator */}
-          <rect
-            x={PHONE_WIDTH / 2 - 8}
-            y={PHONE_HEIGHT - 6}
-            width={16}
-            height={2}
-            rx={1}
-            fill="var(--color-text-muted, var(--color-accent))"
-          />
-        </svg>
+            {/* USB-C connector collar */}
+            <rect
+              x={PHONE_WIDTH / 2 - 3}
+              y={-3}
+              width={6}
+              height={4.5}
+              rx={1.5}
+              fill="var(--color-accent)"
+            />
+            {/* Phone chassis */}
+            <rect
+              x={1}
+              y={1}
+              width={PHONE_WIDTH - 2}
+              height={PHONE_HEIGHT - 2}
+              rx={6.5}
+              fill="var(--color-secondary)"
+              stroke="var(--color-accent)"
+              strokeWidth={1.6}
+            />
+            {/* Phone display */}
+            <rect
+              x={3.5}
+              y={5}
+              width={PHONE_WIDTH - 7}
+              height={PHONE_HEIGHT - 11}
+              rx={3.5}
+              fill="var(--color-main)"
+              stroke="var(--color-border, var(--color-accent))"
+              strokeWidth={0.8}
+            />
+            {/* Top speaker notch */}
+            <rect
+              x={PHONE_WIDTH / 2 - 5}
+              y={2.5}
+              width={10}
+              height={1.5}
+              rx={0.75}
+              fill="var(--color-text-muted, var(--color-accent))"
+            />
+            {/* Screen label (owner initials or </>) */}
+            <text
+              x={PHONE_WIDTH / 2}
+              y={PHONE_HEIGHT / 2 + 1}
+              textAnchor="middle"
+              dominantBaseline="middle"
+              fill="var(--color-accent)"
+              fontSize={screenText.length > 2 ? 9.5 : 11}
+              fontWeight="700"
+              fontFamily="var(--font-body, system-ui, sans-serif)"
+            >
+              {screenText}
+            </text>
+            {/* Home indicator */}
+            <rect
+              x={PHONE_WIDTH / 2 - 5.5}
+              y={PHONE_HEIGHT - 4.2}
+              width={11}
+              height={1.5}
+              rx={0.75}
+              fill="var(--color-text-muted, var(--color-accent))"
+            />
+          </svg>
+        </div>
       </button>
 
       <span className="sr-only" aria-live="polite" role="status">

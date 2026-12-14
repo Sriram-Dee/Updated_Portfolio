@@ -28,7 +28,7 @@ portfolio_v3/
 │   ├── public/images/character/  # RGBA WebP descent poses, idle & CharacterRunner frames
 │   ├── src/
 │   │   ├── app/            # PortfolioContext (SWR), PortfolioShell, router
-│   │   ├── descent/        # DescentStage, HeroCharacterSlot, ParallaxRail, StackLayer
+│   │   ├── descent/        # DescentStage, HeroCharacterSlot, StackLayer
 │   │   ├── interactions/   # PhoneOnCable, CharacterRunner, MagneticCursor, soundEngine
 │   │   ├── sections/       # Hero, About, Skills, Projects, ProjectOverlay, Experience, Education, Honors, Contact, Footer
 │   │   ├── theme/          # Presets, contrast checker, token computation, ThemeProvider

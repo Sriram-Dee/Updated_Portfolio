@@ -10,6 +10,7 @@ import {
   jumpRunner,
   readRunnerThemeColors,
   renderRunnerCanvas,
+  resizeRunnerViewport,
   startRunner,
   stepRunnerEngine,
 } from "./runnerEngine";
@@ -190,16 +191,36 @@ export function CharacterRunner({
       };
     }
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = RUNNER_LOGICAL_WIDTH * dpr;
-    canvas.height = RUNNER_LOGICAL_HEIGHT * dpr;
-    const ctx = canvas.getContext("2d");
-    if (ctx && typeof ctx.setTransform === "function") {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
+    const syncCanvasDimensions = () => {
+      const rect = canvas.getBoundingClientRect?.();
+      const targetW =
+        rect && rect.width >= 120 ? Math.round(rect.width) : RUNNER_LOGICAL_WIDTH;
+      const targetH =
+        rect && rect.height >= 100 ? Math.round(rect.height) : RUNNER_LOGICAL_HEIGHT;
+
+      resizeRunnerViewport(stateRef.current, targetW, targetH);
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = targetW * dpr;
+      canvas.height = targetH * dpr;
+      const ctx = canvas.getContext("2d");
+      if (ctx && typeof ctx.setTransform === "function") {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      drawFrame();
+    };
 
     colorsRef.current = readRunnerThemeColors();
-    drawFrame();
+    syncCanvasDimensions();
+
+    let resizeObserver = null;
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(() => {
+        syncCanvasDimensions();
+      });
+      resizeObserver.observe(canvas);
+    }
+    window.addEventListener("resize", syncCanvasDimensions, { passive: true });
 
     const observer = new MutationObserver(() => {
       colorsRef.current = readRunnerThemeColors();
@@ -211,6 +232,8 @@ export function CharacterRunner({
     });
 
     return () => {
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", syncCanvasDimensions);
       observer.disconnect();
       stopLoop();
     };

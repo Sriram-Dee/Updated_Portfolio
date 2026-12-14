@@ -8,7 +8,7 @@
 
 ## 1. Automated Verification Results
 
-All checks below ran after the final application code edit (`HeroCharacterSlot`, `Footer`, `CharacterRunner`, `runnerEngine`, `soundEngine`, `PortfolioShell`, `Navbar`, `DescentStage`, `useDescentChoreography`, and `atmosphere.css`).
+All checks below ran after the final application code edit (`CharacterRunner`, `runnerEngine`, `useDescentChoreography`, and updated character/runner WebP assets).
 
 | Check | Command | Outcome | Observed Result |
 | --- | --- | --- | --- |

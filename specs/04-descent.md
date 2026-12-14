@@ -58,18 +58,17 @@ Each section shell (`specs/03-app-shell.md`) hosts a corresponding architectural
 
 Create the descent controller in `client/src/descent/` (e.g., `DescentStage.jsx`, `StackLayer.jsx`, `useDescentChoreography.js`):
 1. **Lifecycle & Zero React Re-renders:**
-   - Register GSAP `ScrollTrigger` once.
-   - Create **one ScrollTrigger timeline per visible section/scene**, keyed by active section IDs (`hero`, `about`, `skills`, `work`, `experience`, `education`, `honors`, `contact`), wrapped in `gsap.matchMedia()` inside `useEffect` and reverted via `mm.revert()` on unmount or when visible sections change.
-   - **Zero per-frame `setState`:** Pose switching (`seated` -> `fall-1`..`fall-4` -> `landed`), corner docking, SVG `strokeDashoffset` data-path drawing, and parallax offsets update via refs (`imgRef`, `stageRef`, `pathRef`) using only `transform` (`translate3d`, `scale`, `rotate`) and `opacity`.
+   - Register GSAP `ScrollTrigger` and `MotionPathPlugin` once.
+   - Drive the descent path cleanly via GSAP `MotionPathPlugin` curved waypoints (`hero` chair exit spline + continuous curved body trajectory across active sections `#about` through `#contact` -> frame-synced `#footer` touchdown pad) inside `gsap.matchMedia()`, while maintaining per-section `ScrollTrigger` observers for pose crossfades (`fall-1..4`), chimes, `will-change` toggling, and `#experience` SVG data-path drawing, reverted via `mm.revert()` on unmount.
+   - **Zero per-frame `setState`:** Pose switching (`seated` -> `fall-1`..`fall-4` -> `landed` -> `idle`), padded edge trajectories, SVG `strokeDashoffset` data-path drawing, and parallax offsets update via refs (`imgRef`, `stageRef`, `pathRef`) using only `transform` (`translate3d`, `scale`, `rotate`) and `opacity`.
    - Apply `will-change: transform, opacity` only while a scene is active (`onEnter` / `onEnterBack`) and clear it when idle (`onLeave` / `onLeaveBack`).
 2. **Tablet & Desktop (`(min-width: 768px) and (prefers-reduced-motion: no-preference)`):**
-   - Standard descent sections target ~`150dvh` (`min-height: 150dvh`) for paced scroll storytelling, with full pinned transition in `#hero` (`seated.webp` detaches into `fall-1.webp` while `chair-empty.webp` remains behind at the desk).
-   - **Corner Dock for Long Sections (`skills`, `work`, `honors`):** Upon entering `#skills`, `#work`, or `#honors`, the character timeline animates (`transform` + `scale`) the falling character into a compact, non-overlapping corner dock (safe margin away from cards and interactive controls, `pointer-events-none`), cycles gently across fall poses while the section scrolls, and re-centers upon exiting the section.
+   - Pinned `#hero` (`pinSpacing: false`) smoothly steps Sriram off the swivel chair onto a curved `MotionPath` spline leaving `chair-empty.webp` visible, then weaves along curved left/right viewport-edge waypoints (`safeEdgeX` with padded breathing room) across `#about`..`#contact`.
    - **Experience Data Path (`#experience`):** ScrollTrigger scrubs the SVG data-path stroke connecting enabled experience stops (`strokeDashoffset` + node reveal via `opacity`/`scale`).
-   - **Launchpad Landing (`#contact` / `#footer`):** Character transitions to `landed.webp` onto the launchpad above/beside the footer.
+   - **Launchpad Landing (`#contact` / `#footer`):** Character transitions to `[data-footer-landing-pad="true"]` for 3-point Superhero Landing (`landed.webp` + shockwave) -> `idle.webp`.
 3. **Mobile (`(max-width: 767px) and (prefers-reduced-motion: no-preference)`):**
    - **No pinned sections** (`pin: false`) to preserve native touch scroll responsiveness.
-   - Render a smaller character (`scale`/compact width) and simplified stack layers (fewer overlapping SVG motifs) with zero horizontal overflow (`360px` and `390px` viewports).
+   - Render a compact character (`w-28`) weaving smoothly along `MotionPath` waypoints to the padded outer screen edges (`safeEdgeX = vw / 2 - scaledHalfW - edgePadding`, keeping >= `14px` margin away from viewport edges) with simplified background layers and zero horizontal overflow (`360px` and `390px` viewports).
 4. **Reduced Motion (`(prefers-reduced-motion: reduce)`):**
    - Skip all GSAP scroll animations, scrubbing, and pinning.
    - Render static poses (`seated.webp` in `#hero`, `landed.webp` in `#contact`/`#footer`) and full static SVG layers/data path with all content immediately readable.

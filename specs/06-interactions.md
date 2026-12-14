@@ -41,7 +41,7 @@ Dragging the phone shall work smoothly on desktop and touch devices without ever
 `CharacterRunner` (`client/src/interactions/CharacterRunner.jsx` + `runnerEngine.js`) replaces Flappy Rocket with a full-width Chrome-Dino-style runner starring Sriram's sprites (`run1`, `run2`, `jump`, `duck`), preloaded on Footer approach and visually revealed on `Start Run · Jump Into Track`.
 
 - **AC-IN-04.1:** WHEN the initial `/` bundle builds THE SYSTEM SHALL emit `CharacterRunner` in a separate lazy-loaded chunk (`React.lazy`) excluded from the initial `< 200 KB` gzip JavaScript budget.
-- **AC-IN-04.2:** WHEN `CharacterRunner` renders in `#footer` / `<footer>` THE SYSTEM SHALL draw a crisp DPR-scaled full-width `<canvas>` with zero horizontal overflow (`360px`–`1440px`) and zero third-party game engine dependencies.
+- **AC-IN-04.2:** WHEN `CharacterRunner` renders in `#footer` / `<footer>` THE SYSTEM SHALL sync its logical dimensions (`resizeRunnerViewport`) and DPR-scaled `<canvas>` bitmap continuously via `ResizeObserver` to maintain 1:1 square pixels (`0` horizontal squeezing) across `360px`–`1440px` widths with zero horizontal overflow and zero third-party game dependencies.
 
 ---
 

@@ -113,13 +113,39 @@ export function startRunner(state) {
   state.speed = BASE_SPEED;
   state.runTimer = 0;
   state.runFrame = 0;
-  state.nextSpawnIn = 220;
+  state.nextSpawnIn = Math.min(220, Math.max(150, Math.round(state.width * 0.45)));
   state.obstacles = [];
   state.dust = [];
+  state.player.x = state.width < 520 ? 54 : 78;
   state.player.y = state.groundY;
   state.player.vy = 0;
   state.player.isJumping = false;
   state.player.isDucking = false;
+  return state;
+}
+
+export function resizeRunnerViewport(state, nextWidth, nextHeight) {
+  const width = Math.max(280, Math.round(Number(nextWidth) || RUNNER_LOGICAL_WIDTH));
+  const height = Math.max(160, Math.round(Number(nextHeight) || RUNNER_LOGICAL_HEIGHT));
+  const groundY = height - 34;
+  const wasGrounded = !state.player.isJumping || state.player.y >= state.groundY - 1;
+
+  state.width = width;
+  state.height = height;
+  state.groundY = groundY;
+  state.player.x = width < 520 ? 54 : 78;
+  if (wasGrounded) {
+    state.player.y = groundY;
+  } else {
+    state.player.y = Math.min(state.player.y, groundY);
+  }
+  state.obstacles.forEach((obs) => {
+    if (obs.kind !== "drone") {
+      obs.yBottom = groundY;
+    } else {
+      obs.yBottom = obs.label === "BUG" ? groundY - 54 : groundY - 14;
+    }
+  });
   return state;
 }
 
@@ -375,8 +401,10 @@ export function renderRunnerCanvas(ctx, state, colors, sprites) {
   const p = state.player;
   const spriteImg = pickSprite(state, sprites);
   const isCrouching = p.isDucking && !p.isJumping;
-  const drawW = isCrouching ? 62 : 84;
-  const drawH = isCrouching ? 58 : 84;
+  const isCompact = width < 520;
+  const standSize = isCompact ? 70 : 84;
+  const drawW = isCrouching ? (isCompact ? 80 : 96) : standSize;
+  const drawH = isCrouching ? (isCompact ? 44 : 52) : standSize;
   const drawX = p.x - drawW / 2;
   const drawY = p.y - drawH + 4;
 

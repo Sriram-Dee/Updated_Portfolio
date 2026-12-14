@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { MotionPathPlugin } from "gsap/MotionPathPlugin";
 import {
   getExternalHeroSlotRefs,
   getHeroSeatedVisibility,
@@ -17,7 +18,7 @@ export {
 };
 
 if (typeof window !== "undefined") {
-  gsap.registerPlugin(ScrollTrigger);
+  gsap.registerPlugin(ScrollTrigger, MotionPathPlugin);
 }
 
 const DEFAULT_FALLBACK_ORDER = [
@@ -272,6 +273,21 @@ export function useDescentChoreography({
       if (staticEl) staticEl.style.opacity = "0";
       setShockwaveActive(shockEl, false);
 
+      const vw = window.innerWidth || (isDesktop ? 1280 : 390);
+      const vh = window.innerHeight || 800;
+      const baseStageW = stageEl?.offsetWidth || (isDesktop ? 240 : 112);
+      const descentScale = isDesktop ? 0.82 : 0.78;
+      const scaledHalfW = (baseStageW * descentScale) / 2;
+      const edgePadding = isDesktop
+        ? Math.max(24, Math.round(vw * 0.025))
+        : Math.max(14, Math.round(vw * 0.04));
+      // Keep safe breathing room from left/right viewport edges on mobile & desktop
+      const safeEdgeX = Math.round(
+        Math.max(vw * 0.16, vw / 2 - scaledHalfW - edgePadding)
+      );
+      const safeLowY = Math.round(vh * 0.08);
+      const safeMidY = Math.round(vh * 0.03);
+
       // Measure actual chair center vs viewport 52vh so vault starts directly AT the chair!
       const heroRefs = resolveHeroRefs(rootRef.current);
       let heroSeatOffsetY = isDesktop ? 58 : 34;
@@ -280,66 +296,17 @@ export function useDescentChoreography({
         const chairRect = heroRefs.chairEl.getBoundingClientRect();
         if (chairRect.height > 0) {
           heroSeatOffsetY =
-            chairRect.top + chairRect.height * 0.48 - window.innerHeight * 0.52;
+            chairRect.top + chairRect.height * 0.48 - vh * 0.52;
           heroSeatScale = Number(
             Math.max(0.85, Math.min(1.65, chairRect.width / stageEl.offsetWidth)).toFixed(2)
           );
         }
       }
 
-      const W = isDesktop
-        ? {
-            heroMidX: "14vw",
-            heroMidY: Math.max(-4, heroSeatOffsetY * 0.52),
-            heroEndX: "34vw",
-            heroEndY: "2vh",
-            aboutLandX: "38vw",
-            aboutLandY: "4vh",
-            aboutExitX: "-38vw",
-            aboutExitY: "6vh",
-            skillsDockX: "-41vw",
-            skillsDockY: "10vh",
-            skillsExitX: "36vw",
-            skillsExitY: "2vh",
-            workDockX: "40vw",
-            workDockY: "6vh",
-            workExitX: "-36vw",
-            workExitY: "4vh",
-            expLeftX: "-38vw",
-            expRightX: "38vw",
-            eduX: "39vw",
-            eduY: "2vh",
-            honorsX: "40vw",
-            honorsY: "6vh",
-            contactX: "40vw",
-            contactY: "10vh",
-          }
-        : {
-            heroMidX: "6vw",
-            heroMidY: Math.max(0, heroSeatOffsetY * 0.65),
-            heroEndX: "12vw",
-            heroEndY: "4vh",
-            aboutLandX: "12vw",
-            aboutLandY: "6vh",
-            aboutExitX: "-11vw",
-            aboutExitY: "4vh",
-            skillsDockX: "-13vw",
-            skillsDockY: "8vh",
-            skillsExitX: "11vw",
-            skillsExitY: "4vh",
-            workDockX: "13vw",
-            workDockY: "8vh",
-            workExitX: "-10vw",
-            workExitY: "4vh",
-            expLeftX: "-11vw",
-            expRightX: "10vw",
-            eduX: "11vw",
-            eduY: "6vh",
-            honorsX: "12vw",
-            honorsY: "8vh",
-            contactX: "14vw",
-            contactY: "10vh",
-          };
+      const heroExitPoint = {
+        x: Math.round(safeEdgeX * 0.92),
+        y: Math.round(vh * 0.02),
+      };
 
       if (activeIds.includes("hero")) {
         const heroEl = document.getElementById("hero");
@@ -351,7 +318,7 @@ export function useDescentChoreography({
               end: isDesktop ? "+=44%" : "bottom 48%",
               pin: isDesktop,
               pinSpacing: false,
-              scrub: 0.45,
+              scrub: 0.6,
               onEnter: () => setWillChange(stageEl, true),
               onEnterBack: () => setWillChange(stageEl, true),
               onLeave: () => setWillChange(stageEl, false),
@@ -360,89 +327,164 @@ export function useDescentChoreography({
             },
           });
 
-          // Smooth 3-beat chair exit: stand upright right beside chair (`0..0.3`) -> push off forward-right -> vault outward
+          // Smooth curved MotionPath chair step-off (`0..0.3`) -> vault to padded screen edge
           heroTl
             .fromTo(
               stageEl,
               {
-                x: "0vw",
+                x: 0,
                 y: heroSeatOffsetY,
                 scale: heroSeatScale,
                 rotation: 0,
               },
               {
-                x: "2vw",
-                y: heroSeatOffsetY - 8,
-                scale: Math.max(0.95, heroSeatScale * 0.92),
-                rotation: 2,
-                ease: "power1.out",
-                duration: 0.25,
+                motionPath: {
+                  path: [
+                    { x: Math.round(safeEdgeX * 0.08), y: heroSeatOffsetY - 6 },
+                    {
+                      x: Math.round(safeEdgeX * 0.44),
+                      y: Math.max(-4, heroSeatOffsetY * 0.42),
+                    },
+                    heroExitPoint,
+                  ],
+                  curviness: 1.65,
+                  autoRotate: false,
+                },
+                scale: isDesktop ? 0.86 : descentScale,
+                rotation: 5,
+                ease: "power1.inOut",
               }
-            )
-            .to(stageEl, {
-              x: W.heroMidX,
-              y: W.heroMidY,
-              scale: isDesktop ? 1.02 : 0.9,
-              rotation: 8,
-              ease: "power2.out",
-              duration: 0.35,
-            })
-            .to(stageEl, {
-              x: W.heroEndX,
-              y: W.heroEndY,
-              scale: isDesktop ? 0.88 : 0.82,
-              rotation: 6,
-              ease: "power1.inOut",
-              duration: 0.4,
-            });
+            );
         }
+      }
+
+      // Continuous MotionPath Waypoints across all active body sections (zero boundary kinks)
+      const bodySections = [
+        "about",
+        "skills",
+        "work",
+        "experience",
+        "education",
+        "honors",
+        "contact",
+      ]
+        .filter((id) => activeIds.includes(id))
+        .map((id) => ({ id, el: document.getElementById(id) }))
+        .filter((item) => Boolean(item.el));
+
+      const bodyWaypoints = [{ ...heroExitPoint }];
+      if (activeIds.includes("about") && document.getElementById("about")) {
+        bodyWaypoints.push(
+          { x: safeEdgeX, y: safeMidY },
+          { x: safeEdgeX * 0.94, y: safeLowY }
+        );
+      }
+      if (activeIds.includes("skills") && document.getElementById("skills")) {
+        bodyWaypoints.push(
+          { x: -safeEdgeX, y: safeLowY },
+          { x: -safeEdgeX * 0.95, y: safeMidY }
+        );
+      }
+      if (activeIds.includes("work") && document.getElementById("work")) {
+        bodyWaypoints.push(
+          { x: safeEdgeX, y: Math.round(vh * 0.05) },
+          { x: safeEdgeX * 0.94, y: Math.round(vh * 0.04) }
+        );
+      }
+      if (activeIds.includes("experience") && document.getElementById("experience")) {
+        bodyWaypoints.push(
+          { x: -safeEdgeX, y: safeMidY },
+          { x: safeEdgeX, y: Math.round(vh * 0.02) }
+        );
+      }
+      if (activeIds.includes("education") && document.getElementById("education")) {
+        bodyWaypoints.push({ x: Math.round(safeEdgeX * 0.96), y: safeMidY });
+      }
+      if (activeIds.includes("honors") && document.getElementById("honors")) {
+        bodyWaypoints.push({ x: safeEdgeX, y: Math.round(vh * 0.05) });
+      }
+      const contactLandingPoint = {
+        x: Math.round(safeEdgeX * 0.98),
+        y: safeLowY,
+      };
+      if (activeIds.includes("contact") && document.getElementById("contact")) {
+        bodyWaypoints.push(contactLandingPoint);
+      }
+      const lastBodyWaypoint =
+        bodyWaypoints[bodyWaypoints.length - 1] || contactLandingPoint;
+
+      if (stageEl && bodySections.length > 0 && bodyWaypoints.length >= 2) {
+        let lastX = heroExitPoint.x;
+        const smoothRotateTo =
+          typeof gsap.quickTo === "function"
+            ? gsap.quickTo(stageEl, "rotation", { duration: 0.35, ease: "power2.out" })
+            : null;
+        const bodyPathTl = gsap.timeline({
+          scrollTrigger: {
+            trigger: bodySections[0].el,
+            start: "top 65%",
+            endTrigger: bodySections[bodySections.length - 1].el,
+            end: "bottom 75%",
+            scrub: 0.78,
+            invalidateOnRefresh: true,
+            onEnter: () => setWillChange(stageEl, true),
+            onEnterBack: () => setWillChange(stageEl, true),
+            onLeave: () => setWillChange(stageEl, false),
+            onLeaveBack: () => setWillChange(stageEl, false),
+            onUpdate: () => {
+              const curX = Number(gsap.getProperty(stageEl, "x")) || 0;
+              const dx = curX - lastX;
+              lastX = curX;
+              if (Math.abs(dx) > 0.15) {
+                const targetAngle = Math.max(-10, Math.min(10, dx * 0.85));
+                if (smoothRotateTo) {
+                  smoothRotateTo(targetAngle);
+                } else {
+                  gsap.set(stageEl, { rotation: dx > 0 ? 5 : -5 });
+                }
+              }
+            },
+          },
+        });
+
+        bodyPathTl.to(stageEl, {
+          motionPath: {
+            path: bodyWaypoints,
+            curviness: 1.85,
+            autoRotate: false,
+          },
+          scale: descentScale,
+          ease: "power1.inOut",
+          immediateRender: false,
+        });
       }
 
       if (activeIds.includes("about")) {
         const aboutEl = document.getElementById("about");
         if (aboutEl && stageEl) {
-          const tl = gsap.timeline({
-            scrollTrigger: {
-              trigger: aboutEl,
-              start: "top 65%",
-              end: "bottom 50%",
-              scrub: 0.5,
-              onEnter: () => {
-                setWillChange(stageEl, true);
-                playChime(1);
-              },
-              onEnterBack: () => setWillChange(stageEl, true),
-              onLeave: () => setWillChange(stageEl, false),
-              onLeaveBack: () => setWillChange(stageEl, false),
-              onUpdate: (self) => {
-                stageEl.style.opacity = "1";
-                setShockwaveActive(shockEl, false);
-                showOnlyPose(
-                  poseRefs,
-                  self.progress > 0.35 && self.progress < 0.72
-                    ? "fall3"
-                    : self.progress >= 0.72
-                      ? "fall2"
-                      : "fall1"
-                );
-              },
+          ScrollTrigger.create({
+            trigger: aboutEl,
+            start: "top 65%",
+            end: "bottom 50%",
+            onEnter: () => {
+              setWillChange(stageEl, true);
+              playChime(1);
             },
-          });
-          tl.to(stageEl, {
-            x: W.aboutLandX,
-            y: W.aboutLandY,
-            scale: isDesktop ? 0.84 : 0.78,
-            rotation: 0,
-            ease: "power2.out",
-            immediateRender: false,
-            duration: 0.5,
-          }).to(stageEl, {
-            x: W.aboutExitX,
-            y: W.aboutExitY,
-            scale: isDesktop ? 0.82 : 0.76,
-            rotation: -8,
-            ease: "power2.inOut",
-            duration: 0.5,
+            onEnterBack: () => setWillChange(stageEl, true),
+            onLeave: () => setWillChange(stageEl, false),
+            onLeaveBack: () => setWillChange(stageEl, false),
+            onUpdate: (self) => {
+              stageEl.style.opacity = "1";
+              setShockwaveActive(shockEl, false);
+              showOnlyPose(
+                poseRefs,
+                self.progress > 0.35 && self.progress < 0.72
+                  ? "fall3"
+                  : self.progress >= 0.72
+                    ? "fall2"
+                    : "fall1"
+              );
+            },
           });
         }
       }
@@ -450,48 +492,29 @@ export function useDescentChoreography({
       if (activeIds.includes("skills")) {
         const skillsEl = document.getElementById("skills");
         if (skillsEl && stageEl) {
-          const tl = gsap.timeline({
-            scrollTrigger: {
-              trigger: skillsEl,
-              start: "top 50%",
-              end: "bottom 50%",
-              scrub: 0.5,
-              onEnter: () => {
-                setWillChange(stageEl, true);
-                playChime(2);
-              },
-              onEnterBack: () => setWillChange(stageEl, true),
-              onLeave: () => setWillChange(stageEl, false),
-              onLeaveBack: () => setWillChange(stageEl, false),
-              onUpdate: (self) => {
-                stageEl.style.opacity = "1";
-                setShockwaveActive(shockEl, false);
-                showOnlyPose(
-                  poseRefs,
-                  self.progress < 0.35
-                    ? "fall2"
-                    : self.progress < 0.72
-                      ? "fall3"
-                      : "fall1"
-                );
-              },
+          ScrollTrigger.create({
+            trigger: skillsEl,
+            start: "top 50%",
+            end: "bottom 50%",
+            onEnter: () => {
+              setWillChange(stageEl, true);
+              playChime(2);
             },
-          });
-          tl.to(stageEl, {
-            x: W.skillsDockX,
-            y: W.skillsDockY,
-            scale: isDesktop ? 0.78 : 0.72,
-            rotation: 0,
-            ease: "power2.out",
-            immediateRender: false,
-            duration: 0.52,
-          }).to(stageEl, {
-            x: W.skillsExitX,
-            y: W.skillsExitY,
-            scale: isDesktop ? 0.8 : 0.74,
-            rotation: 8,
-            ease: "power2.inOut",
-            duration: 0.48,
+            onEnterBack: () => setWillChange(stageEl, true),
+            onLeave: () => setWillChange(stageEl, false),
+            onLeaveBack: () => setWillChange(stageEl, false),
+            onUpdate: (self) => {
+              stageEl.style.opacity = "1";
+              setShockwaveActive(shockEl, false);
+              showOnlyPose(
+                poseRefs,
+                self.progress < 0.35
+                  ? "fall2"
+                  : self.progress < 0.72
+                    ? "fall3"
+                    : "fall1"
+              );
+            },
           });
         }
       }
@@ -499,48 +522,29 @@ export function useDescentChoreography({
       if (activeIds.includes("work")) {
         const workEl = document.getElementById("work");
         if (workEl && stageEl) {
-          const tl = gsap.timeline({
-            scrollTrigger: {
-              trigger: workEl,
-              start: "top 50%",
-              end: "bottom 50%",
-              scrub: 0.5,
-              onEnter: () => {
-                setWillChange(stageEl, true);
-                playChime(3);
-              },
-              onEnterBack: () => setWillChange(stageEl, true),
-              onLeave: () => setWillChange(stageEl, false),
-              onLeaveBack: () => setWillChange(stageEl, false),
-              onUpdate: (self) => {
-                stageEl.style.opacity = "1";
-                setShockwaveActive(shockEl, false);
-                showOnlyPose(
-                  poseRefs,
-                  self.progress < 0.35
-                    ? "fall1"
-                    : self.progress < 0.72
-                      ? "fall3"
-                      : "fall2"
-                );
-              },
+          ScrollTrigger.create({
+            trigger: workEl,
+            start: "top 50%",
+            end: "bottom 50%",
+            onEnter: () => {
+              setWillChange(stageEl, true);
+              playChime(3);
             },
-          });
-          tl.to(stageEl, {
-            x: W.workDockX,
-            y: W.workDockY,
-            scale: isDesktop ? 0.78 : 0.72,
-            rotation: 0,
-            ease: "power2.out",
-            immediateRender: false,
-            duration: 0.52,
-          }).to(stageEl, {
-            x: W.workExitX,
-            y: W.workExitY,
-            scale: isDesktop ? 0.82 : 0.76,
-            rotation: -6,
-            ease: "power2.inOut",
-            duration: 0.48,
+            onEnterBack: () => setWillChange(stageEl, true),
+            onLeave: () => setWillChange(stageEl, false),
+            onLeaveBack: () => setWillChange(stageEl, false),
+            onUpdate: (self) => {
+              stageEl.style.opacity = "1";
+              setShockwaveActive(shockEl, false);
+              showOnlyPose(
+                poseRefs,
+                self.progress < 0.35
+                  ? "fall1"
+                  : self.progress < 0.72
+                    ? "fall3"
+                    : "fall2"
+              );
+            },
           });
         }
       }
@@ -554,52 +558,33 @@ export function useDescentChoreography({
             stop.style.opacity = isDesktop ? "0.45" : "1";
           });
 
-          const tl = gsap.timeline({
-            scrollTrigger: {
-              trigger: expEl,
-              start: "top 50%",
-              end: "bottom 50%",
-              scrub: 0.5,
-              onEnter: () => {
-                setWillChange(stageEl, true);
-                playChime(4);
-              },
-              onEnterBack: () => setWillChange(stageEl, true),
-              onLeave: () => setWillChange(stageEl, false),
-              onLeaveBack: () => setWillChange(stageEl, false),
-              onUpdate: (self) => {
-                stageEl.style.opacity = "1";
-                setShockwaveActive(shockEl, false);
-                showOnlyPose(poseRefs, self.progress > 0.55 ? "fall3" : "fall2");
-                if (pathInfo) {
-                  const drawLen = pathInfo.length * (1 - self.progress);
-                  pathInfo.pathEl.style.strokeDashoffset = String(Math.max(0, drawLen));
-                }
-                const total = Math.max(stopEls.length, experienceCount, 1);
-                stopEls.forEach((stop, idx) => {
-                  const threshold = (idx + 0.1) / (total + 0.35);
-                  const visible = !isDesktop || self.progress >= threshold;
-                  stop.style.opacity = visible ? "1" : "0.45";
-                });
-              },
+          ScrollTrigger.create({
+            trigger: expEl,
+            start: "top 50%",
+            end: "bottom 50%",
+            scrub: 0.5,
+            onEnter: () => {
+              setWillChange(stageEl, true);
+              playChime(4);
             },
-          });
-
-          tl.to(stageEl, {
-            x: W.expLeftX,
-            y: "4vh",
-            scale: isDesktop ? 0.82 : 0.76,
-            rotation: -5,
-            ease: "sine.inOut",
-            immediateRender: false,
-            duration: 0.45,
-          }).to(stageEl, {
-            x: W.expRightX,
-            y: "4vh",
-            scale: isDesktop ? 0.84 : 0.78,
-            rotation: 4,
-            ease: "sine.inOut",
-            duration: 0.55,
+            onEnterBack: () => setWillChange(stageEl, true),
+            onLeave: () => setWillChange(stageEl, false),
+            onLeaveBack: () => setWillChange(stageEl, false),
+            onUpdate: (self) => {
+              stageEl.style.opacity = "1";
+              setShockwaveActive(shockEl, false);
+              showOnlyPose(poseRefs, self.progress > 0.55 ? "fall3" : "fall2");
+              if (pathInfo) {
+                const drawLen = pathInfo.length * (1 - self.progress);
+                pathInfo.pathEl.style.strokeDashoffset = String(Math.max(0, drawLen));
+              }
+              const total = Math.max(stopEls.length, experienceCount, 1);
+              stopEls.forEach((stop, idx) => {
+                const threshold = (idx + 0.1) / (total + 0.35);
+                const visible = !isDesktop || self.progress >= threshold;
+                stop.style.opacity = visible ? "1" : "0.45";
+              });
+            },
           });
         }
       }
@@ -607,30 +592,19 @@ export function useDescentChoreography({
       if (activeIds.includes("education")) {
         const eduEl = document.getElementById("education");
         if (eduEl && stageEl) {
-          const tl = gsap.timeline({
-            scrollTrigger: {
-              trigger: eduEl,
-              start: "top 50%",
-              end: "bottom 50%",
-              scrub: 0.45,
-              onEnter: () => setWillChange(stageEl, true),
-              onEnterBack: () => setWillChange(stageEl, true),
-              onLeave: () => setWillChange(stageEl, false),
-              onLeaveBack: () => setWillChange(stageEl, false),
-              onUpdate: () => {
-                stageEl.style.opacity = "1";
-                setShockwaveActive(shockEl, false);
-                showOnlyPose(poseRefs, "fall3");
-              },
+          ScrollTrigger.create({
+            trigger: eduEl,
+            start: "top 50%",
+            end: "bottom 50%",
+            onEnter: () => setWillChange(stageEl, true),
+            onEnterBack: () => setWillChange(stageEl, true),
+            onLeave: () => setWillChange(stageEl, false),
+            onLeaveBack: () => setWillChange(stageEl, false),
+            onUpdate: () => {
+              stageEl.style.opacity = "1";
+              setShockwaveActive(shockEl, false);
+              showOnlyPose(poseRefs, "fall3");
             },
-          });
-          tl.to(stageEl, {
-            x: W.eduX,
-            y: W.eduY,
-            scale: isDesktop ? 0.84 : 0.78,
-            rotation: 2,
-            ease: "power1.inOut",
-            immediateRender: false,
           });
         }
       }
@@ -638,30 +612,19 @@ export function useDescentChoreography({
       if (activeIds.includes("honors")) {
         const honorsEl = document.getElementById("honors");
         if (honorsEl && stageEl) {
-          const tl = gsap.timeline({
-            scrollTrigger: {
-              trigger: honorsEl,
-              start: "top 50%",
-              end: "bottom 50%",
-              scrub: 0.45,
-              onEnter: () => setWillChange(stageEl, true),
-              onEnterBack: () => setWillChange(stageEl, true),
-              onLeave: () => setWillChange(stageEl, false),
-              onLeaveBack: () => setWillChange(stageEl, false),
-              onUpdate: (self) => {
-                stageEl.style.opacity = "1";
-                setShockwaveActive(shockEl, false);
-                showOnlyPose(poseRefs, self.progress > 0.45 ? "fall4" : "fall3");
-              },
+          ScrollTrigger.create({
+            trigger: honorsEl,
+            start: "top 50%",
+            end: "bottom 50%",
+            onEnter: () => setWillChange(stageEl, true),
+            onEnterBack: () => setWillChange(stageEl, true),
+            onLeave: () => setWillChange(stageEl, false),
+            onLeaveBack: () => setWillChange(stageEl, false),
+            onUpdate: (self) => {
+              stageEl.style.opacity = "1";
+              setShockwaveActive(shockEl, false);
+              showOnlyPose(poseRefs, self.progress > 0.45 ? "fall4" : "fall3");
             },
-          });
-          tl.to(stageEl, {
-            x: W.honorsX,
-            y: W.honorsY,
-            scale: isDesktop ? 0.86 : 0.78,
-            rotation: 0,
-            ease: "power2.in",
-            immediateRender: false,
           });
         }
       }
@@ -669,30 +632,19 @@ export function useDescentChoreography({
       if (activeIds.includes("contact")) {
         const contactEl = document.getElementById("contact");
         if (contactEl && stageEl) {
-          const tl = gsap.timeline({
-            scrollTrigger: {
-              trigger: contactEl,
-              start: "top 50%",
-              end: "bottom 75%",
-              scrub: 0.45,
-              onEnter: () => setWillChange(stageEl, true),
-              onEnterBack: () => setWillChange(stageEl, true),
-              onLeave: () => setWillChange(stageEl, false),
-              onLeaveBack: () => setWillChange(stageEl, false),
-              onUpdate: () => {
-                stageEl.style.opacity = "1";
-                setShockwaveActive(shockEl, false);
-                showOnlyPose(poseRefs, "fall4");
-              },
+          ScrollTrigger.create({
+            trigger: contactEl,
+            start: "top 50%",
+            end: "bottom 75%",
+            onEnter: () => setWillChange(stageEl, true),
+            onEnterBack: () => setWillChange(stageEl, true),
+            onLeave: () => setWillChange(stageEl, false),
+            onLeaveBack: () => setWillChange(stageEl, false),
+            onUpdate: () => {
+              stageEl.style.opacity = "1";
+              setShockwaveActive(shockEl, false);
+              showOnlyPose(poseRefs, "fall4");
             },
-          });
-          tl.to(stageEl, {
-            x: W.contactX,
-            y: W.contactY,
-            scale: isDesktop ? 0.8 : 0.74,
-            rotation: 0,
-            ease: "power2.in",
-            immediateRender: false,
           });
         }
       }
@@ -719,10 +671,11 @@ export function useDescentChoreography({
           },
           onUpdate: (self) => {
             const padEl = footerEl.querySelector('[data-footer-landing-pad="true"]');
-            const vh = window.innerHeight || 800;
+            const curVh = window.innerHeight || vh;
+            const curVw = window.innerWidth || vw;
             const padRect = padEl?.getBoundingClientRect();
             const padReady = padRect
-              ? padRect.top <= vh * 0.68
+              ? padRect.top <= curVh * 0.68
               : self.progress >= 0.75;
 
             if (!padReady) {
@@ -733,14 +686,18 @@ export function useDescentChoreography({
               stageEl.style.opacity = "1";
               showOnlyPose(poseRefs, "fall4");
 
-              if (padRect && isDesktop) {
-                const targetX = padRect.left + padRect.width / 2 - window.innerWidth / 2;
-                const targetY =
-                  padRect.top + padRect.height * 0.42 - vh * 0.52;
+              if (padRect) {
+                const targetX = padRect.left + padRect.width / 2 - curVw / 2;
+                const targetY = padRect.top + padRect.height * 0.42 - curVh * 0.52;
                 const easeP = Math.min(1, self.progress / 0.78);
-                const curX = gsap.utils.interpolate(window.innerWidth * 0.41, targetX, easeP);
-                const curY = gsap.utils.interpolate(vh * 0.12, targetY, easeP);
-                stageEl.style.transform = `translate3d(calc(-50% + ${curX.toFixed(1)}px), calc(-50% + ${curY.toFixed(1)}px), 0) scale(${(0.84 - easeP * 0.08).toFixed(2)})`;
+                const curX = gsap.utils.interpolate(lastBodyWaypoint.x, targetX, easeP);
+                const curY = gsap.utils.interpolate(lastBodyWaypoint.y, targetY, easeP);
+                gsap.set(stageEl, {
+                  x: curX,
+                  y: curY,
+                  scale: Number((descentScale - easeP * 0.06).toFixed(2)),
+                  rotation: 0,
+                });
               }
             } else {
               stageEl.style.opacity = "0";

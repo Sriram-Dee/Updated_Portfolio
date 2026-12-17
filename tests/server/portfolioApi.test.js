@@ -133,6 +133,15 @@ describe("V3 Portfolio API: getDefaultData, GET/POST /api/portfolio, GET /api/co
     expect(callRes.status).toBe(302);
     expect(callRes.headers.location).toBe("tel:+918667286277");
     expect(callRes.headers["cache-control"]).toBe("no-store");
+    expect(callRes.headers["referrer-policy"]).toBe("no-referrer");
+    expect(callRes.headers["x-robots-tag"]).toBe("noindex, nofollow");
+
+    const waRes = await request(appWithPhone).get("/api/contact/whatsapp");
+    expect(waRes.status).toBe(302);
+    expect(waRes.headers.location).toBe("https://wa.me/918667286277");
+    expect(waRes.headers["cache-control"]).toBe("no-store");
+    expect(waRes.headers["referrer-policy"]).toBe("no-referrer");
+    expect(waRes.headers["x-robots-tag"]).toBe("noindex, nofollow");
 
     const withoutPhone = getDefaultData();
     withoutPhone.profile.phone = "";
@@ -143,6 +152,8 @@ describe("V3 Portfolio API: getDefaultData, GET/POST /api/portfolio, GET /api/co
 
     const missingRes = await request(appWithoutPhone).get("/api/contact/call");
     expect(missingRes.status).toBe(404);
+    const missingWaRes = await request(appWithoutPhone).get("/api/contact/whatsapp");
+    expect(missingWaRes.status).toBe(404);
 
     const invalidPhone = getDefaultData();
     invalidPhone.profile.phone = "not-a-phone\r\nX-Injected: 1";
@@ -153,6 +164,19 @@ describe("V3 Portfolio API: getDefaultData, GET/POST /api/portfolio, GET /api/co
 
     const invalidRes = await request(appInvalidPhone).get("/api/contact/call");
     expect(invalidRes.status).toBe(404);
+    const invalidWaRes = await request(appInvalidPhone).get("/api/contact/whatsapp");
+    expect(invalidWaRes.status).toBe(404);
+
+    const limitedApp = createApp({
+      dataPath: await makeTempDataPath(withPhone),
+      env: { NODE_ENV: "test" },
+      contactRedirectRateLimit: { max: 2, windowMs: 60000 },
+    });
+    expect((await request(limitedApp).get("/api/contact/whatsapp")).status).toBe(302);
+    expect((await request(limitedApp).get("/api/contact/call")).status).toBe(302);
+    const rateLimited = await request(limitedApp).get("/api/contact/whatsapp");
+    expect(rateLimited.status).toBe(429);
+    expect(rateLimited.headers["retry-after"]).toBeTruthy();
   });
 
   test("AC-3.1, AC-3.2, AC-3.3: POST /api/portfolio requires auth and validates strict V3 schema", async () => {

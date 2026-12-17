@@ -68,6 +68,25 @@ export function sanitizeTelHref(phone) {
 }
 
 /**
+ * Sanitize a phone number string into a safe `https://wa.me/` href.
+ * Restricts output strictly to 7..15 digits with zero formatting noise or scheme injection.
+ *
+ * @param {unknown} phone - Raw phone number (e.g. `"+91 8667286277"`).
+ * @returns {string | null} Sanitized WhatsApp URL (`"https://wa.me/918667286277"`), or `null` if invalid.
+ */
+export function sanitizeWhatsAppHref(phone) {
+  const telUri = sanitizeTelHref(phone);
+  if (!telUri) return null;
+
+  const digits = telUri.slice(4).replace(/\D/g, "");
+  if (digits.length < 7 || digits.length > 15) {
+    return null;
+  }
+
+  return `https://wa.me/${digits}`;
+}
+
+/**
  * Sanitize an email address into a safe `mailto:` href, blocking CR/LF header injection.
  *
  * @param {unknown} email - Raw email address.

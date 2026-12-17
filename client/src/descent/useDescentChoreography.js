@@ -87,8 +87,8 @@ function createPoseTransitionController(poseRefs) {
         gsap.killTweensOf(el);
         gsap.to(el, {
           opacity: 1,
-          duration: 0.62,
-          delay: prevKey ? 0.08 : 0,
+          duration: 0.28,
+          delay: prevKey ? 0.03 : 0,
           ease: "power2.out",
           overwrite: "auto",
         });
@@ -96,7 +96,7 @@ function createPoseTransitionController(poseRefs) {
         gsap.killTweensOf(el);
         gsap.to(el, {
           opacity: 0,
-          duration: 0.58,
+          duration: 0.24,
           ease: "power2.inOut",
           overwrite: "auto",
         });
@@ -104,7 +104,7 @@ function createPoseTransitionController(poseRefs) {
         gsap.killTweensOf(el);
         gsap.to(el, {
           opacity: 0,
-          duration: 0.36,
+          duration: 0.16,
           ease: "power2.out",
           overwrite: "auto",
         });
@@ -406,7 +406,7 @@ export function useDescentChoreography({
               end: isDesktop ? "+=34%" : "bottom 66%",
               pin: isDesktop,
               pinSpacing: false,
-              scrub: 0.18,
+              scrub: true,
               onEnter: () => setWillChange(stageEl, true),
               onEnterBack: () => setWillChange(stageEl, true),
               onLeave: () => setWillChange(stageEl, false),
@@ -474,6 +474,8 @@ export function useDescentChoreography({
       const isFooterPadReached = () => {
         const fEl = document.getElementById("footer");
         const pEl = fEl?.querySelector('[data-footer-landing-pad="true"]');
+        const padPhase = pEl?.getAttribute("data-landing-phase");
+        if (padPhase && padPhase !== "air") return true;
         const curVh = window.innerHeight || vh;
         const rect = pEl?.getBoundingClientRect();
         if (rect && rect.height > 0) return rect.top <= curVh * 0.46;
@@ -481,25 +483,43 @@ export function useDescentChoreography({
         return Boolean(fRect && fRect.height > 0 && fRect.top <= curVh * 0.36);
       };
 
-      const onFooterLock = () => {
+      const hideStageForFooter = () => {
         footerLocked = true;
         if (stageEl) {
           stageEl.style.opacity = "0";
+          stageEl.style.visibility = "hidden";
           setWillChange(stageEl, false);
         }
       };
+
+      const showStageInAir = (alpha = 1) => {
+        if (!stageEl) return;
+        stageEl.style.visibility = "visible";
+        stageEl.style.opacity = String(alpha);
+      };
+
+      const onFooterLock = () => {
+        const fEl = document.getElementById("footer");
+        const curVh = window.innerHeight || vh;
+        const fRect = fEl?.getBoundingClientRect();
+        if (fRect && fRect.height > 0 && fRect.top > curVh * 0.92) {
+          return;
+        }
+        hideStageForFooter();
+      };
       const onFooterUnlock = () => {
         footerLocked = false;
+        if (stageEl) stageEl.style.visibility = "visible";
       };
       window.addEventListener("portfolio:footer-hide-stage", onFooterLock);
       window.addEventListener("portfolio:footer-air", onFooterUnlock);
 
       const revealStagePoseSequence = (sequence, progress) => {
         if (footerLocked || isFooterPadReached()) {
-          if (stageEl) stageEl.style.opacity = "0";
+          hideStageForFooter();
           return;
         }
-        if (stageEl) stageEl.style.opacity = "1";
+        showStageInAir(1);
         setShockwaveActive(shockEl, false);
         poseCtrl.setTarget(pickSequencePose(sequence, progress));
       };
@@ -531,7 +551,7 @@ export function useDescentChoreography({
         let lastX = heroExitPoint.x;
         const smoothRotateTo =
           typeof gsap.quickTo === "function"
-            ? gsap.quickTo(stageEl, "rotation", { duration: 0.35, ease: "power2.out" })
+            ? gsap.quickTo(stageEl, "rotation", { duration: 0.45, ease: "sine.out" })
             : null;
         const bodyPathTl = gsap.timeline({
           scrollTrigger: {
@@ -539,7 +559,7 @@ export function useDescentChoreography({
             start: isDesktop ? "top 63%" : "top 65%",
             endTrigger: lastBodyEl,
             end: "bottom 78%",
-            scrub: 0.18,
+            scrub: true,
             invalidateOnRefresh: true,
             onEnter: () => setWillChange(stageEl, true),
             onEnterBack: () => setWillChange(stageEl, true),
@@ -555,11 +575,11 @@ export function useDescentChoreography({
               if (Math.abs(dx) > 0.25) {
                 hasHorizontalDelta = true;
                 travelDir = dx > 0 ? 1 : -1;
-                const targetAngle = Math.max(-10, Math.min(10, dx * 0.85));
+                const targetAngle = Math.max(-4.5, Math.min(4.5, dx * 0.35));
                 if (smoothRotateTo) {
                   smoothRotateTo(targetAngle);
                 } else {
-                  gsap.set(stageEl, { rotation: dx > 0 ? 5 : -5 });
+                  gsap.set(stageEl, { rotation: dx > 0 ? 3 : -3 });
                 }
               } else {
                 // Keep facing the direction of travel when decelerating to a pause;
@@ -700,16 +720,22 @@ export function useDescentChoreography({
           trigger: footerEl,
           start: "top 78%",
           end: "top 34%",
-          scrub: 0.18,
+          scrub: true,
           onEnter: () => setWillChange(stageEl, true),
           onEnterBack: () => {
-            footerLocked = false;
+            if (!isFooterPadReached()) {
+              footerLocked = false;
+              if (stageEl) stageEl.style.visibility = "visible";
+            }
             setWillChange(stageEl, true);
           },
           onLeave: () => {
-            footerLocked = true;
-            stageEl.style.opacity = "0";
-            setWillChange(stageEl, false);
+            const curVh = window.innerHeight || vh;
+            const fRect = footerEl.getBoundingClientRect();
+            if (fRect.height <= 0 || fRect.top > curVh * 0.85) {
+              return;
+            }
+            hideStageForFooter();
             if (!handedOff) {
               handedOff = true;
               dispatchPadEvent("portfolio:footer-land");
@@ -718,7 +744,7 @@ export function useDescentChoreography({
           onLeaveBack: () => {
             handedOff = false;
             footerLocked = false;
-            stageEl.style.opacity = "1";
+            showStageInAir(1);
             poseCtrl.setTarget("fall4");
             gsap.set(stageEl, {
               x: lastBodyWaypoint.x,
@@ -729,15 +755,38 @@ export function useDescentChoreography({
             dispatchPadEvent("portfolio:footer-air");
           },
           onUpdate: (self) => {
-            const padEl = footerEl.querySelector('[data-footer-landing-pad="true"]');
             const curVh = window.innerHeight || vh;
             const curVw = window.innerWidth || vw;
+            const fRect = footerEl.getBoundingClientRect();
+            if (fRect.height <= 0 || fRect.top > curVh * 0.85) {
+              footerLocked = false;
+              if (handedOff) {
+                handedOff = false;
+                dispatchPadEvent("portfolio:footer-air");
+              }
+              return;
+            }
+            const padEl = footerEl.querySelector('[data-footer-landing-pad="true"]');
+            const padPhase = padEl?.getAttribute("data-landing-phase");
             const padRect = padEl?.getBoundingClientRect();
             const handoffAt = 0.78;
             const fadeStart = 0.66;
             const p = self.progress;
 
             if (p < handoffAt) {
+              // If Footer already claimed touchdown (e.g. IO threshold on rapid jump),
+              // keep DescentStage hidden until the user scrolls back up cleanly.
+              if (padPhase && padPhase !== "air") {
+                if (p < 0.64 && (!padRect || padRect.bottom > curVh)) {
+                  handedOff = false;
+                  footerLocked = false;
+                  dispatchPadEvent("portfolio:footer-air");
+                } else {
+                  hideStageForFooter();
+                  return;
+                }
+              }
+
               footerLocked = false;
               if (handedOff && p < 0.72) {
                 handedOff = false;
@@ -748,7 +797,7 @@ export function useDescentChoreography({
                 p <= fadeStart
                   ? 1
                   : Math.max(0, 1 - (p - fadeStart) / (handoffAt - fadeStart));
-              stageEl.style.opacity = stageAlpha.toFixed(3);
+              showStageInAir(stageAlpha.toFixed(3));
               poseCtrl.setTarget(p >= 0.34 ? "fall10" : "fall4");
 
               const rawT = Math.min(1, p / handoffAt);
@@ -772,9 +821,7 @@ export function useDescentChoreography({
                 });
               }
             } else {
-              footerLocked = true;
-              stageEl.style.opacity = "0";
-              setWillChange(stageEl, false);
+              hideStageForFooter();
               if (!handedOff) {
                 handedOff = true;
                 dispatchPadEvent("portfolio:footer-land");
@@ -844,9 +891,42 @@ export function useDescentChoreography({
       ScrollTrigger.refresh();
     });
 
+    // Keep ScrollTrigger coordinates accurate as lazy <Suspense> sections, fonts, and images finish sizing.
+    let resizeRaf = 0;
+    let layoutObserver = null;
+    const smoothContentEl =
+      document.getElementById("smooth-content") || document.body;
+    const scheduleRefresh = () => {
+      if (resizeRaf) window.cancelAnimationFrame(resizeRaf);
+      resizeRaf = window.requestAnimationFrame(() => {
+        resizeRaf = 0;
+        ScrollTrigger.refresh();
+      });
+    };
+    if (typeof ResizeObserver === "function" && smoothContentEl) {
+      let lastObservedH = smoothContentEl.getBoundingClientRect().height;
+      layoutObserver = new ResizeObserver((entries) => {
+        const nextH = entries[0]?.contentRect?.height ?? smoothContentEl.scrollHeight;
+        if (Math.abs(nextH - lastObservedH) > 4) {
+          lastObservedH = nextH;
+          scheduleRefresh();
+        }
+      });
+      layoutObserver.observe(smoothContentEl);
+    }
+    let fontsCancelled = false;
+    document.fonts?.ready
+      ?.then(() => {
+        if (!fontsCancelled) scheduleRefresh();
+      })
+      .catch(() => {});
+
     const poseMap = poseRefs.current;
     return () => {
+      fontsCancelled = true;
       window.cancelAnimationFrame(rafRefresh);
+      if (resizeRaf) window.cancelAnimationFrame(resizeRaf);
+      layoutObserver?.disconnect();
       poseCtrl.reset();
       if (poseMap) {
         Object.values(poseMap).forEach((el) => {

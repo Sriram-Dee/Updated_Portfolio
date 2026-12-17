@@ -180,6 +180,22 @@ function sanitizePhoneForTel(rawPhone) {
 }
 
 /**
+ * Extracts strict E.164 digit-only format (`7..15` digits) for `https://wa.me/` redirects.
+ *
+ * @param {unknown} rawPhone
+ * @returns {string | null}
+ */
+function sanitizePhoneForWhatsApp(rawPhone) {
+  const sanitized = sanitizePhoneForTel(rawPhone);
+  if (!sanitized) return null;
+
+  const digits = sanitized.replace(/\D/g, "");
+  if (digits.length < 7 || digits.length > 15) return null;
+
+  return digits;
+}
+
+/**
  * Returns a complete V3-compliant default portfolio document.
  *
  * @returns {object}
@@ -439,6 +455,16 @@ export function createApp(options = {}) {
     return useGitHub ? saveDataToGitHub(data, sha) : saveDataToLocal(data);
   }
 
+  const createRateLimitHandler =
+    (message) => (_req, res, _next, rateLimitOptions) => {
+      const resetTime = _req.rateLimit?.resetTime;
+      const retrySeconds = resetTime
+        ? Math.max(1, Math.ceil((resetTime.getTime() - Date.now()) / 1000))
+        : Math.ceil(rateLimitOptions.windowMs / 1000);
+      res.set("Retry-After", String(retrySeconds));
+      return res.status(429).json({ error: message });
+    };
+
   // Per-IP login rate limiter (counts failed attempts only)
   const loginLimiter = rateLimit({
     windowMs: options.loginRateLimit?.windowMs ?? 15 * 60 * 1000,
@@ -446,16 +472,9 @@ export function createApp(options = {}) {
     skipSuccessfulRequests: true,
     standardHeaders: "draft-7",
     legacyHeaders: true,
-    handler: (req, res, _next, rateLimitOptions) => {
-      const resetTime = req.rateLimit?.resetTime;
-      const retrySeconds = resetTime
-        ? Math.max(1, Math.ceil((resetTime.getTime() - Date.now()) / 1000))
-        : Math.ceil(rateLimitOptions.windowMs / 1000);
-      res.set("Retry-After", String(retrySeconds));
-      return res.status(429).json({
-        error: "Too many failed login attempts. Please try again later.",
-      });
-    },
+    handler: createRateLimitHandler(
+      "Too many failed login attempts. Please try again later.",
+    ),
   });
 
   // Per-IP contact form rate limiter
@@ -464,16 +483,20 @@ export function createApp(options = {}) {
     limit: options.contactRateLimit?.max ?? 5,
     standardHeaders: "draft-7",
     legacyHeaders: true,
-    handler: (req, res, _next, rateLimitOptions) => {
-      const resetTime = req.rateLimit?.resetTime;
-      const retrySeconds = resetTime
-        ? Math.max(1, Math.ceil((resetTime.getTime() - Date.now()) / 1000))
-        : Math.ceil(rateLimitOptions.windowMs / 1000);
-      res.set("Retry-After", String(retrySeconds));
-      return res.status(429).json({
-        error: "Too many contact requests. Please try again later.",
-      });
-    },
+    handler: createRateLimitHandler(
+      "Too many contact requests. Please try again later.",
+    ),
+  });
+
+  // Per-IP rate limiter for private phone/WhatsApp redirect endpoints
+  const contactRedirectLimiter = rateLimit({
+    windowMs: options.contactRedirectRateLimit?.windowMs ?? 15 * 60 * 1000,
+    limit: options.contactRedirectRateLimit?.max ?? 20,
+    standardHeaders: "draft-7",
+    legacyHeaders: true,
+    handler: createRateLimitHandler(
+      "Too many phone redirect requests. Please try again later.",
+    ),
   });
 
   // Auth middleware using httpOnly cookie + Origin/Referer verification
@@ -644,20 +667,41 @@ export function createApp(options = {}) {
     }
   });
 
-  // Redirect to sanitized tel: URI without exposing phone number in public JSON
-  app.get("/api/contact/call", async (req, res, next) => {
+  // Shared private phone-redirect handler (keeps phone digits out of public JSON & DOM)
+  const createPhoneRedirectHandler = (buildTargetUrl) => async (_req, res, next) => {
     try {
       const { data } = await getData();
-      const sanitized = sanitizePhoneForTel(data?.profile?.phone);
-      if (!sanitized) {
+      const targetUrl = buildTargetUrl(data?.profile?.phone);
+      if (!targetUrl) {
         return res.status(404).json({ error: "Phone number not configured" });
       }
       res.set("Cache-Control", "no-store");
-      return res.redirect(302, `tel:${sanitized}`);
+      res.set("X-Robots-Tag", "noindex, nofollow");
+      res.set("Referrer-Policy", "no-referrer");
+      return res.redirect(302, targetUrl);
     } catch (error) {
       return next(error);
     }
-  });
+  };
+
+  // Redirect to sanitized tel: or https://wa.me/ URI without exposing phone number in public JSON
+  app.get(
+    "/api/contact/call",
+    contactRedirectLimiter,
+    createPhoneRedirectHandler((rawPhone) => {
+      const sanitized = sanitizePhoneForTel(rawPhone);
+      return sanitized ? `tel:${sanitized}` : null;
+    }),
+  );
+
+  app.get(
+    "/api/contact/whatsapp",
+    contactRedirectLimiter,
+    createPhoneRedirectHandler((rawPhone) => {
+      const digits = sanitizePhoneForWhatsApp(rawPhone);
+      return digits ? `https://wa.me/${digits}` : null;
+    }),
+  );
 
   // Update portfolio data (protected + strict V3 Zod validation)
   app.post("/api/portfolio", authMiddleware, async (req, res, next) => {

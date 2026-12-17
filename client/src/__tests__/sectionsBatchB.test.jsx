@@ -253,7 +253,7 @@ describe("Contact section (SC-10)", () => {
     linkedin: "https://www.linkedin.com/in/sriram-r",
   };
 
-  it("renders metadata and mobile-only tel: link without exposing phone digits in text or aria-label", () => {
+  it("renders metadata, Call me, and WhatsApp links without exposing phone digits in text or aria-label", () => {
     const { container } = render(
       <Contact profile={baseProfile} headingId="contact-heading" />
     );
@@ -283,13 +283,18 @@ describe("Contact section (SC-10)", () => {
     expect(container.textContent).not.toContain("8667286277");
     expect(container.textContent).not.toContain("+91");
 
+    const whatsappLink = screen.getByRole("link", { name: "Chat on WhatsApp" });
+    expect(whatsappLink).toHaveAttribute("href", "https://wa.me/918667286277");
+    expect(whatsappLink).toHaveAttribute("target", "_blank");
+    expect(whatsappLink).toHaveAttribute("rel", "noopener noreferrer");
+    expect(whatsappLink.getAttribute("aria-label") || "").not.toContain("8667286277");
+
     const callLink = screen.getByRole("link", { name: "Call me" });
     expect(callLink).toHaveAttribute("href", "tel:+918667286277");
-    expect(callLink.className).toContain("md:hidden");
     expect(callLink.getAttribute("aria-label") || "").not.toContain("8667286277");
   });
 
-  it("falls back to /api/contact/call when hasPhone is true and phone is omitted", () => {
+  it("falls back to /api/contact/call and /api/contact/whatsapp when hasPhone is true and phone is omitted", () => {
     render(
       <Contact
         profile={{
@@ -301,9 +306,12 @@ describe("Contact section (SC-10)", () => {
       />
     );
 
+    const whatsappLink = screen.getByRole("link", { name: "Chat on WhatsApp" });
+    expect(whatsappLink).toHaveAttribute("href", "/api/contact/whatsapp");
+    expect(whatsappLink).toHaveAttribute("rel", "noopener noreferrer");
+
     const callLink = screen.getByRole("link", { name: "Call me" });
     expect(callLink).toHaveAttribute("href", "/api/contact/call");
-    expect(callLink.className).toContain("md:hidden");
   });
 
   it("includes hidden honeypot field, validates input, prevents duplicate submit, and announces status via aria-live", async () => {

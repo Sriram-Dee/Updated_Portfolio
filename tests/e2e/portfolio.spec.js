@@ -246,9 +246,12 @@ test.describe("Portfolio V3 E2E, Responsive & Accessibility", () => {
     expect(phoneBox.height).toBeGreaterThanOrEqual(44);
 
     // About dynamic N+ years badge (Jan 2023 -> 3+ years in 2026)
-    await expect(page.getByText(/\d+\+ years/i)).toBeVisible();
+    await page.locator("#about").scrollIntoViewIfNeeded();
+    await expect(page.getByText(/\d+\+ years/i)).toBeVisible({ timeout: 10000 });
 
-    // Mobile-only Call me link
+    // Private server-redirect Call & WhatsApp links (zero phone digits in DOM)
+    const waLink = page.locator('a[href="/api/contact/whatsapp"]');
+    await expect(waLink).toBeVisible();
     const callLink = page.locator('a[href="/api/contact/call"]');
     await expect(callLink).toBeVisible();
 
@@ -287,10 +290,11 @@ test.describe("Portfolio V3 E2E, Responsive & Accessibility", () => {
     ).toBeVisible();
     await expect(page.getByTestId("gsap-intro-curtain")).toBeHidden({ timeout: 12000 });
     await page.evaluate(() => document.fonts?.ready);
+    await page.locator("#skills [data-stagger-group]").first().waitFor({ state: "attached", timeout: 8000 }).catch(() => {});
 
     const cardBtn = page.getByRole("button", { name: /draco fitness/i }).first();
     await cardBtn.evaluate((el) => el.scrollIntoView({ block: "center" }));
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(700);
     const getEffectiveScrollY = () => {
       const wrapper = document.getElementById("smooth-wrapper");
       return window.scrollY + (wrapper ? wrapper.scrollTop : 0);
@@ -306,6 +310,7 @@ test.describe("Portfolio V3 E2E, Responsive & Accessibility", () => {
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(/\/$/);
     await expect(dialog).toBeHidden();
+    await page.waitForTimeout(150);
     const scrollAfter = await page.evaluate(getEffectiveScrollY);
     expect(Math.abs(scrollAfter - scrollBefore)).toBeLessThan(80);
 

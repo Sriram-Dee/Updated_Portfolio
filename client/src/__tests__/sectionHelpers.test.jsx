@@ -4,6 +4,7 @@ import {
   sanitizeExternalUrl,
   sanitizeMailtoHref,
   sanitizeTelHref,
+  sanitizeWhatsAppHref,
 } from "../sections/shared/urlUtils";
 import { renderSafeLines } from "../sections/shared/safeText";
 import {
@@ -69,6 +70,28 @@ describe("urlUtils", () => {
       undefined,
     ])("rejects invalid phone input: %s", (badPhone) => {
       expect(sanitizeTelHref(badPhone)).toBeNull();
+    });
+  });
+
+  describe("sanitizeWhatsAppHref", () => {
+    it("normalizes valid phone numbers into https://wa.me/ hrefs", () => {
+      expect(sanitizeWhatsAppHref("+91 8667286277")).toBe(
+        "https://wa.me/918667286277"
+      );
+      expect(sanitizeWhatsAppHref("+1 (555) 123-4567")).toBe(
+        "https://wa.me/15551234567"
+      );
+    });
+
+    it.each([
+      "",
+      "12345",
+      "+1234567890123456789",
+      "javascript:alert(1)",
+      null,
+      undefined,
+    ])("rejects invalid WhatsApp phone input: %s", (badPhone) => {
+      expect(sanitizeWhatsAppHref(badPhone)).toBeNull();
     });
   });
 

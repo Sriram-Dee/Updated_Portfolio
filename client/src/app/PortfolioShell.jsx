@@ -307,7 +307,7 @@ export default function PortfolioShell({
         smoother = ScrollSmoother.create({
           wrapper: wrapperEl,
           content: contentEl,
-          smooth: 1.05,
+          smooth: 0.55,
           speed: 1,
           smoothTouch: 0.1,
           effects: false,

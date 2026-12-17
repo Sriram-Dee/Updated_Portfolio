@@ -251,14 +251,21 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
             transform: `translate3d(${mouseOffset.x * -0.55}px, ${mouseOffset.y * 0.4}px, 0)`,
           }}
         />
+        {/* Rolling accent terrain ridge acting as the studio floor directly beneath the seated chair */}
         <svg
-          viewBox="0 0 1440 340"
+          viewBox="0 0 1440 380"
           preserveAspectRatio="none"
-          className="absolute inset-x-0 bottom-[14%] h-44 w-full sm:h-64"
-          style={{ opacity: isLight ? 0.72 : 0.16 }}
+          className="absolute inset-x-0 bottom-0 h-[55%] w-full sm:h-[48%]"
+          style={{
+            opacity: isLight ? 0.78 : 0.24,
+            maskImage:
+              "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.85) 56%, rgba(0,0,0,0.22) 86%, transparent 100%)",
+            WebkitMaskImage:
+              "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.85) 56%, rgba(0,0,0,0.22) 86%, transparent 100%)",
+          }}
         >
           <path
-            d="M0 240 C160 155, 290 215, 430 165 C570 115, 670 190, 840 135 C990 85, 1140 160, 1290 120 C1370 98, 1415 110, 1440 130 L1440 340 L0 340 Z"
+            d="M0 165 C220 122, 400 124, 540 96 C645 86, 685 88, 720 88 C755 88, 795 86, 900 96 C1040 124, 1220 122, 1440 140 L1440 380 L0 380 Z"
             fill={isLight ? "#FFFFFF" : "var(--color-accent)"}
           />
         </svg>
@@ -278,11 +285,11 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
       </div>
 
       {/* Main Centerpiece: Giant Edge-to-Edge Archivo Black Typography (z-10) Directly Behind Seated Character (z-20) */}
-      <div className="relative z-10 my-auto flex w-full items-center justify-center px-2 sm:px-6 py-2">
+      <div className="relative z-10 my-auto flex w-full items-center justify-center px-2 sm:px-6 pt-6 pb-2 sm:pt-10">
         {/* Outer wrapper owns exact vertical centering; inner wrappers isolate ScrollTrigger parallax & mouse offset so dragging phone never shifts heading Y */}
         <div
           data-hero-name-anchor="true"
-          className="pointer-events-none absolute inset-x-0 top-[40%] z-10 -translate-y-1/2 select-none"
+          className="pointer-events-none absolute inset-x-0 top-[42%] z-10 -translate-y-1/2 select-none"
         >
           <div data-parallax-depth="0.45" className="flex w-full items-center justify-center overflow-hidden px-4 sm:px-8 py-6">
             <div
@@ -361,39 +368,51 @@ export default function Hero({ profile = {}, data, headingId = "hero-heading" })
           </div>
         </div>
 
-        {/* Centered Seated Sriram Overlapping Giant Display Typography */}
-        <div
-          className="relative z-20 w-full flex justify-center"
-          style={{
-            transform: `translate3d(${mouseOffset.x * 0.25}px, ${mouseOffset.y * 0.18}px, 0)`,
-          }}
-        >
+        {/* Centered Seated Sriram Resting Directly on the Curvy Accent Hill Floor */}
+        <div className="relative z-20 w-full flex justify-center translate-y-4 sm:translate-y-5">
           <div
             className="relative w-full"
             style={{ width: "min(68vw, 40vh)", maxWidth: "355px" }}
           >
-            <HeroCharacterSlot>
-              <div className="-translate-x-1/2 -translate-y-1 pointer-events-auto">
-                <PhoneOnCable
-                  profileName={name}
-                  width={136}
-                  height={140}
-                  anchorX={68}
-                  anchorY={6}
-                  restLength={46}
-                  heroDetachControlled
-                />
-              </div>
-            </HeroCharacterSlot>
+            {/* Crisp contact shadows directly kissing rear chair casters and front sneaker soles */}
             <div
               aria-hidden="true"
-              className="pointer-events-none mx-auto -mt-4 h-5 w-52 sm:w-64 rounded-full blur-md"
+              className="pointer-events-none absolute left-1/2 bottom-[10.5%] z-10 h-3 w-[60%] -translate-x-1/2 rounded-full blur-[4px]"
               style={{
                 background: isLight
-                  ? "radial-gradient(closest-side, rgba(15,23,42,0.22), transparent)"
-                  : "radial-gradient(closest-side, rgba(0,0,0,0.65), transparent)",
+                  ? "radial-gradient(ellipse at center, rgba(15,23,42,0.34) 0%, rgba(15,23,42,0.08) 65%, transparent 100%)"
+                  : "radial-gradient(ellipse at center, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.28) 65%, transparent 100%)",
               }}
             />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 bottom-[4.8%] z-10 h-3.5 w-[78%] -translate-x-1/2 rounded-full blur-[5px]"
+              style={{
+                background: isLight
+                  ? "radial-gradient(ellipse at center, rgba(15,23,42,0.32) 0%, rgba(15,23,42,0.08) 62%, transparent 100%)"
+                  : "radial-gradient(ellipse at center, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.25) 62%, transparent 100%)",
+              }}
+            />
+            <div
+              className="relative z-20"
+              style={{
+                transform: `translate3d(${mouseOffset.x * 0.22}px, 0, 0)`,
+              }}
+            >
+              <HeroCharacterSlot>
+                <div className="-translate-x-1/2 -translate-y-1 pointer-events-auto">
+                  <PhoneOnCable
+                    profileName={name}
+                    width={136}
+                    height={140}
+                    anchorX={68}
+                    anchorY={6}
+                    restLength={46}
+                    heroDetachControlled
+                  />
+                </div>
+              </HeroCharacterSlot>
+            </div>
           </div>
         </div>
       </div>

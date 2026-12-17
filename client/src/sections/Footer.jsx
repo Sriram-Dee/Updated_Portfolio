@@ -142,11 +142,11 @@ export default function Footer({
           if (!entry) return;
           if (!entry.isIntersecting) {
             resetToAir();
-          } else if (entry.intersectionRatio >= 0.72) {
+          } else if (entry.intersectionRatio >= 0.94) {
             triggerTouchdown();
           }
         },
-        { threshold: [0.02, 0.72] }
+        { threshold: [0.02, 0.94] }
       );
       io.observe(pad);
     }

@@ -14,7 +14,7 @@
     "website": ""
   },
   "about": {
-    "summary": "Results-oriented Full-Stack Developer specializing in bridging immersive web technologies with autonomous AI systems. With 2+ years of experience, I architect scalable MERN applications, real-time VR analytics dashboards, and seamless mobile integrations. I leverage advanced AI-assisted workflows (MCP, Stitch) to accelerate delivery while engineering high-performance solutions that redefine user engagement through interactive 3D visualizations.",
+    "summary": "Results-oriented Full-Stack Developer specializing in bridging immersive web technologies with autonomous AI systems. With around 3 years of experience, I architect scalable MERN applications, real-time VR analytics dashboards, and seamless mobile integrations. I leverage advanced AI-assisted workflows (MCP, Stitch) to accelerate delivery while engineering high-performance solutions that redefine user engagement through interactive 3D visualizations.",
     "languages": [
       "Tamil",
       "English"
@@ -229,47 +229,6 @@
       "enabled": true
     },
     {
-      "id": "real-time-vr-analytics-webgl-integration",
-      "name": "Real-Time VR Analytics & WebGL Integration",
-      "summary": "Engineered the web infrastructure for an immersive research platform. Integrated a Unity WebGL build into a React/Vite application and developed robust Node.js/",
-      "description": "Engineered the web infrastructure for an immersive research platform. Integrated a Unity WebGL build into a React/Vite application and developed robust Node.js/WebSocket APIs to stream real-time eye-tracking data from the VR environment to a custom analytics dashboard. This system ensured seamless, low-latency communication between the simulation and the web interface.",
-      "technologies": [
-        "React.js",
-        "Node.js",
-        "WebSockets",
-        "Unity WebGL"
-      ],
-      "period": "2024",
-      "images": [],
-      "demoUrl": "",
-      "github": "",
-      "featured": false,
-      "sortOrder": 1,
-      "enabled": true
-    },
-    {
-      "id": "tamil-shop-announcer",
-      "name": "Tamil Shop Announcer",
-      "summary": "A specialized voice automation system for Tamil retail environments, built to bridge the language gap in digital tools. Engineered using Gemini CLI and Claude C",
-      "description": "A specialized voice automation system for Tamil retail environments, built to bridge the language gap in digital tools. Engineered using Gemini CLI and Claude Code, this project features React-driven text-to-speech synthesis and precise audio scheduling. The development process utilized advanced LLMs to rapidly solve complex language processing challenges and ensure natural-sounding Tamil output.",
-      "technologies": [
-        "React.js",
-        "Web Speech API",
-        "Tailwind CSS",
-        "Gemini CLI",
-        "Claude Code"
-      ],
-      "period": "Jan 2026",
-      "images": [
-        "https://res.cloudinary.com/dkqmcnyvo/image/upload/v1795469384/portfolio/xxvyclzncm5mj6grgndj.jpg"
-      ],
-      "demoUrl": "https://shop-announcer-demo.vercel.app",
-      "github": "https://github.com/Sriram-Dee/tamil-shop-announcer",
-      "featured": false,
-      "sortOrder": 2,
-      "enabled": true
-    },
-    {
       "id": "sec-training-management-system",
       "name": "SEC Training Management System",
       "summary": "Developed an industrial training platform with dashboards, analytics, and secure authentication.",
@@ -288,48 +247,7 @@
       "demoUrl": "https://tmsdemo.digifox.studio",
       "github": "",
       "featured": false,
-      "sortOrder": 3,
-      "enabled": true
-    },
-    {
-      "id": "tune-for-2",
-      "name": "Tune For 2",
-      "summary": "Built a custom song ordering platform with React front-end and Java Spring Boot backend.",
-      "description": "Built a custom song ordering platform with React front-end and Java Spring Boot backend.",
-      "technologies": [
-        "React.js",
-        "Spring Boot",
-        "MongoDB"
-      ],
-      "period": "April 2024 – September 2024",
-      "images": [
-        "https://res.cloudinary.com/dkqmcnyvo/image/upload/v1763998168/portfolio/hjq1qug0gkt6n2rhxfdp.jpg"
-      ],
-      "demoUrl": "https://tunefor2.com",
-      "github": "",
-      "featured": false,
-      "sortOrder": 4,
-      "enabled": true
-    },
-    {
-      "id": "happiquick-real-time-venue-booking-platform",
-      "name": "HappiQuick — Real-Time Venue Booking Platform",
-      "summary": "A full-stack venue booking platform where guests search halls, place a 10-minute exclusive hold, pay via Razorpay, and receive a confirmed booking — with partne",
-      "description": "A full-stack venue booking platform where guests search halls, place a 10-minute exclusive hold, pay via Razorpay, and receive a confirmed booking — with partners (venue owners) and admins getting their own dashboards.\n\nEngineering highlights:\n• Concurrency-safe holds using atomic MongoDB findOneAndUpdate with a unique AvailabilitySlot index, so two users can never book the same slot (race-condition proof).\n• 10-minute exclusive holds with a live countdown; expired holds auto-release (lazy + 60s cron sweep).\n• Session-conflict logic: a Full-day booking blocks Morning/Evening sessions and vice versa.\n• Idempotent payments keyed by paymentIntentId (unique index) — duplicate callbacks create only one booking.\n• Payment-after-expiry guard prevents bookings on expired holds and triggers a refund path.\n• Cancellation flow returns the slot to AVAILABLE with policy enforcement.\n• 6 automated edge-case tests (Jest + Supertest + mongodb-memory-server) covering concurrency, expiry, conflicts, and duplicate payments.",
-      "technologies": [
-        "React.js",
-        "Node.js",
-        "Express.js",
-        "MongoDB",
-        "Razorpay",
-        "Docker"
-      ],
-      "period": "August 2026",
-      "images": [],
-      "demoUrl": "",
-      "github": "https://github.com/Sriram-Dee/HappiQuick",
-      "featured": false,
-      "sortOrder": 5,
+      "sortOrder": 1,
       "enabled": true
     },
     {
@@ -351,6 +269,88 @@
       ],
       "demoUrl": "",
       "github": "https://github.com/Sriram-Dee/Happiffie",
+      "featured": false,
+      "sortOrder": 2,
+      "enabled": true
+    },
+    {
+      "id": "real-time-vr-analytics-webgl-integration",
+      "name": "Real-Time VR Analytics & WebGL Integration",
+      "summary": "Engineered the web infrastructure for an immersive research platform. Integrated a Unity WebGL build into a React/Vite application and developed robust Node.js/",
+      "description": "Engineered the web infrastructure for an immersive research platform. Integrated a Unity WebGL build into a React/Vite application and developed robust Node.js/WebSocket APIs to stream real-time eye-tracking data from the VR environment to a custom analytics dashboard. This system ensured seamless, low-latency communication between the simulation and the web interface.",
+      "technologies": [
+        "React.js",
+        "Node.js",
+        "WebSockets",
+        "Unity WebGL"
+      ],
+      "period": "2024",
+      "images": [],
+      "demoUrl": "",
+      "github": "",
+      "featured": false,
+      "sortOrder": 3,
+      "enabled": true
+    },
+    {
+      "id": "tamil-shop-announcer",
+      "name": "Tamil Shop Announcer",
+      "summary": "A specialized voice automation system for Tamil retail environments, built to bridge the language gap in digital tools. Engineered using Gemini CLI and Claude C",
+      "description": "A specialized voice automation system for Tamil retail environments, built to bridge the language gap in digital tools. Engineered using Gemini CLI and Claude Code, this project features React-driven text-to-speech synthesis and precise audio scheduling. The development process utilized advanced LLMs to rapidly solve complex language processing challenges and ensure natural-sounding Tamil output.",
+      "technologies": [
+        "React.js",
+        "Web Speech API",
+        "Tailwind CSS",
+        "Gemini CLI",
+        "Claude Code"
+      ],
+      "period": "Jan 2026",
+      "images": [
+        "https://res.cloudinary.com/dkqmcnyvo/image/upload/v1795469384/portfolio/xxvyclzncm5mj6grgndj.jpg"
+      ],
+      "demoUrl": "https://shop-announcer-demo.vercel.app",
+      "github": "https://github.com/Sriram-Dee/tamil-shop-announcer",
+      "featured": false,
+      "sortOrder": 4,
+      "enabled": true
+    },
+    {
+      "id": "tune-for-2",
+      "name": "Tune For 2",
+      "summary": "Built a custom song ordering platform with React front-end and Java Spring Boot backend.",
+      "description": "Built a custom song ordering platform with React front-end and Java Spring Boot backend.",
+      "technologies": [
+        "React.js",
+        "Spring Boot",
+        "MongoDB"
+      ],
+      "period": "April 2024 – September 2024",
+      "images": [
+        "https://res.cloudinary.com/dkqmcnyvo/image/upload/v1763998168/portfolio/hjq1qug0gkt6n2rhxfdp.jpg"
+      ],
+      "demoUrl": "https://tunefor2.com",
+      "github": "",
+      "featured": false,
+      "sortOrder": 5,
+      "enabled": true
+    },
+    {
+      "id": "happiquick-real-time-venue-booking-platform",
+      "name": "HappiQuick — Real-Time Venue Booking Platform",
+      "summary": "A full-stack venue booking platform where guests search halls, place a 10-minute exclusive hold, pay via Razorpay, and receive a confirmed booking — with partne",
+      "description": "A full-stack venue booking platform where guests search halls, place a 10-minute exclusive hold, pay via Razorpay, and receive a confirmed booking — with partners (venue owners) and admins getting their own dashboards.\n\nEngineering highlights:\n• Concurrency-safe holds using atomic MongoDB findOneAndUpdate with a unique AvailabilitySlot index, so two users can never book the same slot (race-condition proof).\n• 10-minute exclusive holds with a live countdown; expired holds auto-release (lazy + 60s cron sweep).\n• Session-conflict logic: a Full-day booking blocks Morning/Evening sessions and vice versa.\n• Idempotent payments keyed by paymentIntentId (unique index) — duplicate callbacks create only one booking.\n• Payment-after-expiry guard prevents bookings on expired holds and triggers a refund path.\n• Cancellation flow returns the slot to AVAILABLE with policy enforcement.\n• 6 automated edge-case tests (Jest + Supertest + mongodb-memory-server) covering concurrency, expiry, conflicts, and duplicate payments.",
+      "technologies": [
+        "React.js",
+        "Node.js",
+        "Express.js",
+        "MongoDB",
+        "Razorpay",
+        "Docker"
+      ],
+      "period": "August 2026",
+      "images": [],
+      "demoUrl": "",
+      "github": "https://github.com/Sriram-Dee/HappiQuick",
       "featured": false,
       "sortOrder": 6,
       "enabled": true

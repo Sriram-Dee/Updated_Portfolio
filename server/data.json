@@ -471,30 +471,30 @@
     }
   ],
   "themeV3": {
-    "preset": "slate-lime",
+    "preset": "violet-dusk",
     "light": {
-      "main": "#F6F7F8",
-      "secondary": "#E3E6EA",
-      "accent": "#3F6212",
-      "accentSecondary": "#0369A1",
-      "accentTertiary": "#C2410C"
+      "main": "#F7F5FC",
+      "secondary": "#E6E0F5",
+      "accent": "#6D28D9",
+      "accentSecondary": "#0F766E",
+      "accentTertiary": "#BE185D"
     },
     "dark": {
-      "main": "#0F1114",
-      "secondary": "#1C2026",
-      "accent": "#A3E635",
-      "accentSecondary": "#38BDF8",
-      "accentTertiary": "#FB923C"
+      "main": "#12101C",
+      "secondary": "#1F1B33",
+      "accent": "#A78BFA",
+      "accentSecondary": "#2DD4BF",
+      "accentTertiary": "#F472B6"
     }
   },
   "theme": {
-    "primary": "#0F1114",
-    "secondary": "#1C2026",
-    "accent": "#A3E635",
-    "accent-secondary": "#38BDF8",
-    "accent-tertiary": "#FB923C",
+    "primary": "#12101C",
+    "secondary": "#1F1B33",
+    "accent": "#A78BFA",
+    "accent-secondary": "#2DD4BF",
+    "accent-tertiary": "#F472B6",
     "text-primary": "#F8FAFC",
-    "text-secondary": "#ADB0B3"
+    "text-secondary": "#AEAEB7"
   },
   "_archive": {
     "awards": [

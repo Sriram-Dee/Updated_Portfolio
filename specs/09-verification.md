@@ -2,13 +2,13 @@
 
 **Branch:** `V3` (branched from `origin/v2_portfolio`)  
 **Scope:** Complete V3 redesign inside `portfolio_v3/` (`portfolio_v2/` unmodified)  
-**Preview Indexing Guard:** `noindex, nofollow` meta + `X-Robots-Tag` headers active by default until launch cutover.
+**Indexing Guard:** Production serves `<meta name="robots" content="index, follow" />` with `PREVIEW_NOINDEX="false"`, `robots.txt`, and `sitemap.xml` (while `/admin`, `/login`, `/api/contact/call`, and `/api/contact/whatsapp` enforce `X-Robots-Tag: noindex, nofollow`; preview builds inject `noindex, nofollow` via `vite.config.js` and `PREVIEW_NOINDEX="true"`).
 
 ---
 
 ## 1. Automated Verification Results
 
-All checks below ran after the final application code edit (`Hero.jsx` curvy hill floor, `Footer.jsx` & `useDescentChoreography.js` mutual exclusion and arrow-scroll smoothing, `Contact.jsx` & `Honors.jsx` UI upgrades, `api/index.js` & `urlUtils.js` secure WhatsApp & Call redirects, and test updates).
+All checks below ran after the final application and production-readiness edits (`client/index.html`, `client/vite.config.js`, `vercel.json`, `robots.txt`, `sitemap.xml`, `Hero.jsx`, `Footer.jsx`, `useDescentChoreography.js`, `Contact.jsx`, `Honors.jsx`, `api/index.js`, `urlUtils.js`, and tests).
 
 | Check | Command | Outcome | Observed Result |
 | --- | --- | --- | --- |

@@ -91,9 +91,11 @@ describe("Pre-paint inline script & head tags (client/index.html)", () => {
   it("includes font preloads, preserves SH-01 meta tags, and embeds a synchronous inline script", () => {
     const html = fs.readFileSync(INDEX_HTML_PATH, "utf8");
 
-    expect(html).toContain('name="robots" content="noindex, nofollow"');
+    expect(html).toContain('name="robots" content="index, follow"');
+    expect(html).toContain('rel="canonical"');
     expect(html).toContain('name="description"');
     expect(html).toContain('property="og:title"');
+    expect(html).toContain('property="og:url"');
     expect(html).toContain(
       'href="/fonts/archivo-black-latin-400-normal.woff2"'
     );

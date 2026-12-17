@@ -504,12 +504,27 @@ describe("Security headers, CORS allowlist & noindex hygiene (QA-05 server)", ()
     expect(launchRes.headers["x-robots-tag"]).toBeUndefined();
   });
 
-  test("vercel.json configures X-Robots-Tag: noindex, nofollow and .gitignore excludes .env and frontend/", async () => {
+  test("vercel.json configures production security headers, admin noindex, and .gitignore excludes .env and frontend/", async () => {
     const vercelConfig = JSON.parse(
       await fs.readFile(path.join(ROOT_DIR, "vercel.json"), "utf-8"),
     );
     const rootHeaders = vercelConfig.headers?.find((h) => h.source === "/(.*)");
     expect(rootHeaders?.headers).toEqual(
+      expect.arrayContaining([
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "X-Frame-Options", value: "DENY" },
+      ]),
+    );
+    expect(rootHeaders?.headers).not.toEqual(
+      expect.arrayContaining([
+        { key: "X-Robots-Tag", value: "noindex, nofollow" },
+      ]),
+    );
+
+    const adminHeaders = vercelConfig.headers?.find(
+      (h) => h.source === "/(admin|login)",
+    );
+    expect(adminHeaders?.headers).toEqual(
       expect.arrayContaining([
         { key: "X-Robots-Tag", value: "noindex, nofollow" },
       ]),

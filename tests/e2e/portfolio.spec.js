@@ -195,7 +195,7 @@ test.describe("Portfolio V3 E2E, Responsive & Accessibility", () => {
       ).toBeVisible();
 
       const robotsMeta = page.locator('meta[name="robots"]');
-      await expect(robotsMeta).toHaveAttribute("content", "noindex, nofollow");
+      await expect(robotsMeta).toHaveAttribute("content", "index, follow");
 
       for (const id of [
         "hero",
